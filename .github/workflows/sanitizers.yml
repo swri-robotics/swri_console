@@ -1,0 +1,110 @@
+name: Sanitizers
+
+# Builds swri_console with AddressSanitizer and UndefinedBehaviorSanitizer and
+# runs its gtests.
+#
+# swri_console reads messages from any node, and log and bag files written by
+# other programs.  Reading or writing past a buffer while parsing one usually
+# still shows something, so only a sanitizer sees it.
+#
+# Only Lyrical: what this checks is the package's own memory handling, which
+# does not change between ROS distributions, and every distribution already
+# runs the same tests without sanitizers in its own workflow.
+
+on:
+  push:
+    branches: [ros2-devel]
+  pull_request:
+    paths:
+      - 'include/**'
+      - 'resources/**'
+      - 'src/**'
+      - 'test/**'
+      - 'ui/**'
+      - 'CMakeLists.txt'
+      - 'package.xml'
+      - 'tools/lsan.supp'
+      - '.github/workflows/sanitizers.yml'
+  workflow_dispatch:
+
+# A newer push to the same branch or pull request makes a running check
+# pointless, so cancel it. Runs on the default branch are never canceled, so
+# every merged commit is checked.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+jobs:
+  asan_ubsan:
+    name: ASan + UBSan
+    runs-on: ubuntu-latest
+    container: ros:lyrical-ros-base
+    # The default is 6 hours; a hung build should not hold a runner that long.
+    timeout-minutes: 60
+    env:
+      # CMake reads these as the default compiler launchers, so every colcon
+      # build goes through ccache without passing them on each command line.
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: src/swri_console
+
+      - name: Install build tools and workspace dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ccache
+          rosdep update
+          rosdep install --from-paths src --ignore-src -y
+
+      - name: Restore the compiler cache
+        uses: actions/cache@v5
+        with:
+          path: .ccache
+          # A new cache per commit, seeded from the newest one.  Separate from
+          # the other jobs' because the sanitizer flags change every object.
+          key: ccache-sanitizers-${{ github.sha }}
+          restore-keys: ccache-sanitizers-
+
+      - name: Configure the compiler cache
+        shell: bash
+        run: |
+          # Not env: CCACHE_DIR must be absolute, and github.workspace is the
+          # host's path in a container job, not the container's.
+          echo "CCACHE_DIR=${GITHUB_WORKSPACE}/.ccache" >> "$GITHUB_ENV"
+          mkdir -p .ccache
+          # Each distribution and repository saves its own cache on every
+          # commit, so cap each one to stay well under the repository's limit.
+          echo "max_size = 200M" > .ccache/ccache.conf
+
+      - name: Build
+        shell: bash
+        run: |
+          source /opt/ros/lyrical/setup.bash
+          SAN="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined"
+          colcon build \
+            --cmake-args -DCMAKE_BUILD_TYPE=Debug \
+              "-DCMAKE_CXX_FLAGS=${SAN}" \
+              "-DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=address,undefined" \
+              "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined" \
+              "-DCMAKE_MODULE_LINKER_FLAGS=-fsanitize=address,undefined"
+
+      - name: Run the gtests
+        shell: bash
+        run: |
+          source install/setup.bash
+          # Leaks outside this repository, each explained in the file.  Set
+          # here, not in env:, because github.workspace is the host's path in
+          # a container job.
+          export LSAN_OPTIONS="suppressions=${GITHUB_WORKSPACE}/src/swri_console/tools/lsan.supp"
+          # The linters run in every distribution's workflow.
+          colcon test --event-handlers console_direct+ --ctest-args -L gtest
+          # colcon test exits 0 on test failures; test-result does not.
+          colcon test-result --verbose
+
+      - name: Compiler cache statistics
+        if: always()
+        run: ccache --show-stats

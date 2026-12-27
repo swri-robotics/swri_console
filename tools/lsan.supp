@@ -1,0 +1,3 @@
+# LeakSanitizer suppressions for .github/workflows/sanitizers.yml.
+#
+# Keep this list to leaks outside this repository, each with the reason.

@@ -1,7 +1,6 @@
 // *****************************************************************************
 //
 // Copyright (c) 2026, Southwest Research Institute® (SwRI®)
-// All rights reserved.
 //
 // Redistribution and use in source and binary forms, with or without
 // modification, are permitted provided that the following conditions are met:
@@ -10,64 +9,83 @@
 //     * Redistributions in binary form must reproduce the above copyright
 //       notice, this list of conditions and the following disclaimer in the
 //       documentation and/or other materials provided with the distribution.
-//     * Neither the name of Southwest Research Institute® (SwRI®) nor the
+//     * Neither the name of the Southwest Research Institute® (SwRI®) nor the
 //       names of its contributors may be used to endorse or promote products
 //       derived from this software without specific prior written permission.
 //
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
 // AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
 // IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
-// ARE DISCLAIMED. IN NO EVENT SHALL Southwest Research Institute® BE LIABLE 
-// FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL 
-// DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR 
-// SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER 
-// CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT 
-// LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY 
-// OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
-// DAMAGE.
+// ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+// DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+// (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+// LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+// ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+// SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 // *****************************************************************************
+
+
+#include "swri_console/console_window.h"
+
+#include <QAbstractItemModel>
+#include <QAction>
+#include <QApplication>
+#include <QByteArray>
+#include <QChar>
+#include <QCheckBox>
+#include <QClipboard>
+#include <QColorDialog>
+#include <QDateTime>
+#include <QDir>
+#include <QFileDialog>
+#include <QInputDialog>
+#include <QItemSelectionModel>
+#include <QLabel>
+#include <QLineEdit>
+#include <QList>
+#include <QListView>
+#include <QMap>
+#include <QMenu>
+#include <QModelIndex>
+#include <QModelIndexList>
+#include <QPalette>
+#include <QRegularExpression>
+#include <QRegularExpressionMatch>
+#include <QScrollBar>
+#include <QSettings>
+#include <QSplitter>
+#include <QStatusBar>
+#include <QStringList>
+#include <Qt>
+#include <QtGlobal>
+#include <QVariant>
+#include <QVariantMap>
 
 #include <cstdint>
 #include <cstdio>
 #include <set>
 
-#include <rclcpp/rclcpp.hpp>
-#include <rcl_interfaces/msg/log.hpp>
+#include "swri_console/log_database.h"
+#include "swri_console/log_database_proxy_model.h"
+#include "swri_console/node_list_model.h"
+#include "swri_console/settings_keys.h"
 
-#include <swri_console/console_window.h>
-#include <swri_console/log_database.h>
-#include <swri_console/log_database_proxy_model.h>
-#include <swri_console/node_list_model.h>
-#include <swri_console/settings_keys.h>
+namespace log_level_mask
+{
+static constexpr uint8_t DEBUG = 1 << 0;
+static constexpr uint8_t INFO = 1 << 1;
+static constexpr uint8_t WARN = 1 << 2;
+static constexpr uint8_t ERROR = 1 << 3;
+static constexpr uint8_t FATAL = 1 << 4;
+}
 
-#include <QColorDialog>
-#include <QInputDialog>
-#include <QRegularExpression>
-#include <QApplication>
-#include <QClipboard>
-#include <QDateTime>
-#include <QFileDialog>
-#include <QDir>
-#include <QScrollBar>
-#include <QMenu>
-#include <QSettings>
-#include <QVariant>
+namespace swri_console
+{
 
-using namespace Qt;
-
-namespace log_level_mask {
-  static constexpr uint8_t DEBUG = 1 << 0;
-  static constexpr uint8_t INFO = 1 << 1;
-  static constexpr uint8_t WARN = 1 << 2;
-  static constexpr uint8_t ERROR = 1 << 3;
-  static constexpr uint8_t FATAL = 1 << 4;
-};
-
-namespace swri_console {
-
-ConsoleWindow::ConsoleWindow(LogDatabase *db)
-  : QMainWindow()
+ConsoleWindow::ConsoleWindow(LogDatabase * db)
+: QMainWindow()
   , searchFunction_(SEARCH)
   , ui()
   , db_(db)
@@ -75,80 +93,106 @@ ConsoleWindow::ConsoleWindow(LogDatabase *db)
   , node_list_model_(new NodeListModel(db))
   , node_click_handler_(new NodeClickHandler())
 {
-  ui.setupUi(this); 
+  ui.setupUi(this);
 
-  QObject::connect(ui.action_NewWindow, SIGNAL(triggered(bool)),
-                   this, SIGNAL(createNewWindow()));
+  QObject::connect(
+    ui.action_NewWindow, SIGNAL(triggered(bool)),
+    this, SIGNAL(createNewWindow()));
 
-  QObject::connect(ui.action_Copy, SIGNAL(triggered()),
-                   this, SLOT(copyLogs()));
+  QObject::connect(
+    ui.action_Copy, SIGNAL(triggered()),
+    this, SLOT(copyLogs()));
 
-  QObject::connect(ui.action_CopyExtended, SIGNAL(triggered()),
-                   this, SLOT(copyExtendedLogs()));
-  
-  QObject::connect(ui.action_SelectAll, SIGNAL(triggered()),
-                   this, SLOT(selectAllLogs()));
+  QObject::connect(
+    ui.action_CopyExtended, SIGNAL(triggered()),
+    this, SLOT(copyExtendedLogs()));
 
-  QObject::connect(ui.action_ReadBagFile, SIGNAL(triggered(bool)),
-                   this, SIGNAL(readBagFile()));
+  QObject::connect(
+    ui.action_SelectAll, SIGNAL(triggered()),
+    this, SLOT(selectAllLogs()));
 
-  QObject::connect(ui.action_ReadLogFile, SIGNAL(triggered(bool)),
-                   this, SIGNAL(readLogFile()));
+  QObject::connect(
+    ui.action_ReadBagFile, SIGNAL(triggered(bool)),
+    this, SIGNAL(readBagFile()));
 
-  QObject::connect(ui.action_ReadLogDirectory, SIGNAL(triggered(bool)),
-                   this, SIGNAL(readLogDirectory()));
+  QObject::connect(
+    ui.action_ReadLogFile, SIGNAL(triggered(bool)),
+    this, SIGNAL(readLogFile()));
 
-  QObject::connect(ui.action_SaveLogs, SIGNAL(triggered(bool)),
-                   this, SLOT(saveLogs()));
+  QObject::connect(
+    ui.action_ReadLogDirectory, SIGNAL(triggered(bool)),
+    this, SIGNAL(readLogDirectory()));
 
-  QObject::connect(ui.action_AbsoluteTimestamps, SIGNAL(toggled(bool)),
-                   db_proxy_, SLOT(setAbsoluteTime(bool)));
+  QObject::connect(
+    ui.action_SaveLogs, SIGNAL(triggered(bool)),
+    this, SLOT(saveLogs()));
 
-  QObject::connect(ui.action_Use_human_readable_time, SIGNAL(toggled(bool)),
-                   db_proxy_, SLOT(setHumanReadableTime(bool)));
+  QObject::connect(
+    ui.action_AbsoluteTimestamps, SIGNAL(toggled(bool)),
+    db_proxy_, SLOT(setAbsoluteTime(bool)));
 
-  QObject::connect(ui.action_ShowTimestamps, SIGNAL(toggled(bool)),
-                   db_proxy_, SLOT(setDisplayTime(bool)));
+  QObject::connect(
+    ui.action_Use_human_readable_time, SIGNAL(toggled(bool)),
+    db_proxy_, SLOT(setHumanReadableTime(bool)));
 
-  QObject::connect(ui.action_ShowLoggerName, SIGNAL(toggled(bool)),
-                   db_proxy_, SLOT(setDisplayLogger(bool)));
+  QObject::connect(
+    ui.action_ShowTimestamps, SIGNAL(toggled(bool)),
+    db_proxy_, SLOT(setDisplayTime(bool)));
 
-  QObject::connect(ui.action_ShowFunctionName, SIGNAL(toggled(bool)),
-                   db_proxy_, SLOT(setDisplayFunction(bool)));
+  QObject::connect(
+    ui.action_ShowLoggerName, SIGNAL(toggled(bool)),
+    db_proxy_, SLOT(setDisplayLogger(bool)));
 
-  QObject::connect(ui.action_RegularExpressions, SIGNAL(toggled(bool)),
-                   db_proxy_, SLOT(setUseRegularExpressions(bool)));
+  QObject::connect(
+    ui.action_ShowFunctionName, SIGNAL(toggled(bool)),
+    db_proxy_, SLOT(setDisplayFunction(bool)));
 
-  QObject::connect(ui.action_RegularExpressions, SIGNAL(toggled(bool)),
-                   this, SLOT(updateIncludeLabel()));
+  QObject::connect(
+    ui.action_RegularExpressions, SIGNAL(toggled(bool)),
+    db_proxy_, SLOT(setUseRegularExpressions(bool)));
 
-  QObject::connect(ui.action_RegularExpressions, SIGNAL(toggled(bool)),
-                   this, SLOT(updateExcludeLabel()));
+  QObject::connect(
+    ui.action_RegularExpressions, SIGNAL(toggled(bool)),
+    this, SLOT(updateIncludeLabel()));
 
-  QObject::connect(ui.action_RegularExpressions, SIGNAL(toggled(bool)),
-                   this, SLOT(updateHighlightLabel()));
+  QObject::connect(
+    ui.action_RegularExpressions, SIGNAL(toggled(bool)),
+    this, SLOT(updateExcludeLabel()));
 
-  QObject::connect(ui.action_SelectFont, SIGNAL(triggered(bool)),
-                   this, SIGNAL(selectFont()));
+  QObject::connect(
+    ui.action_RegularExpressions, SIGNAL(toggled(bool)),
+    this, SLOT(updateHighlightLabel()));
 
-  QObject::connect(ui.action_MessageFormat, SIGNAL(triggered(bool)),
-                   this, SLOT(selectMessageFormat()));
+  QObject::connect(
+    ui.action_SelectFont, SIGNAL(triggered(bool)),
+    this, SIGNAL(selectFont()));
 
-  QObject::connect(ui.action_ColorizeLogs, SIGNAL(toggled(bool)),
-                   db_proxy_, SLOT(setColorizeLogs(bool)));
+  QObject::connect(
+    ui.action_MessageFormat, SIGNAL(triggered(bool)),
+    this, SLOT(selectMessageFormat()));
 
-  QObject::connect(ui.debugColorWidget, SIGNAL(clicked(bool)),
-                   this, SLOT(setDebugColor()));
-  QObject::connect(ui.infoColorWidget, SIGNAL(clicked(bool)),
-                   this, SLOT(setInfoColor()));
-  QObject::connect(ui.warnColorWidget, SIGNAL(clicked(bool)),
-                   this, SLOT(setWarnColor()));
-  QObject::connect(ui.errorColorWidget, SIGNAL(clicked(bool)),
-                   this, SLOT(setErrorColor()));
-  QObject::connect(ui.fatalColorWidget, SIGNAL(clicked(bool)),
-                   this, SLOT(setFatalColor()));
-  QObject::connect(ui.highlightColorWidget, SIGNAL(clicked(bool)),
-                   this, SLOT(setHighlightColor()));
+  QObject::connect(
+    ui.action_ColorizeLogs, SIGNAL(toggled(bool)),
+    db_proxy_, SLOT(setColorizeLogs(bool)));
+
+  QObject::connect(
+    ui.debugColorWidget, SIGNAL(clicked(bool)),
+    this, SLOT(setDebugColor()));
+  QObject::connect(
+    ui.infoColorWidget, SIGNAL(clicked(bool)),
+    this, SLOT(setInfoColor()));
+  QObject::connect(
+    ui.warnColorWidget, SIGNAL(clicked(bool)),
+    this, SLOT(setWarnColor()));
+  QObject::connect(
+    ui.errorColorWidget, SIGNAL(clicked(bool)),
+    this, SLOT(setErrorColor()));
+  QObject::connect(
+    ui.fatalColorWidget, SIGNAL(clicked(bool)),
+    this, SLOT(setFatalColor()));
+  QObject::connect(
+    ui.highlightColorWidget, SIGNAL(clicked(bool)),
+    this, SLOT(setHighlightColor()));
 
   ui.nodeList->setModel(node_list_model_);
   ui.messageList->setModel(db_proxy_);
@@ -156,17 +200,21 @@ ConsoleWindow::ConsoleWindow(LogDatabase *db)
 
   QObject::connect(
     ui.nodeList->selectionModel(),
-    SIGNAL(selectionChanged(const QItemSelection &,
-                                const QItemSelection &)),
+    SIGNAL(
+      selectionChanged(
+        const QItemSelection&,
+        const QItemSelection&)),
     this,
     SLOT(nodeSelectionChanged()));
 
   ui.nodeList->installEventFilter(node_click_handler_);
 
-  QObject::connect(node_click_handler_, SIGNAL(nodeColorSelected(const std::string&, const QColor&)),
-                    this, SLOT(setNodeColor(const std::string&, const QColor&)));
-  QObject::connect(node_click_handler_, SIGNAL(nodeColorCleared(const std::string&)),
-                    this, SLOT(clearNodeColor(const std::string&)));
+  QObject::connect(
+    node_click_handler_, &NodeClickHandler::nodeColorSelected,
+    this, &ConsoleWindow::setNodeColor);
+  QObject::connect(
+    node_click_handler_, &NodeClickHandler::nodeColorCleared,
+    this, &ConsoleWindow::clearNodeColor);
 
   QObject::connect(
     ui.checkDebug, SIGNAL(toggled(bool)),
@@ -186,32 +234,36 @@ ConsoleWindow::ConsoleWindow(LogDatabase *db)
   QObject::connect(
     db_proxy_, SIGNAL(messagesAdded()),
     this, SLOT(messagesAdded()));
-  QObject::connect(ui.checkFollowNewest, SIGNAL(toggled(bool)),
-                   this, SLOT(setFollowNewest(bool)));
+  QObject::connect(
+    ui.checkFollowNewest, SIGNAL(toggled(bool)),
+    this, SLOT(setFollowNewest(bool)));
 
   // Right-click menu for the message list
-  QObject::connect(ui.messageList, SIGNAL(customContextMenuRequested(const QPoint&)),
-                    this, SLOT(showLogContextMenu(const QPoint&)));
+  QObject::connect(
+    ui.messageList, SIGNAL(customContextMenuRequested(const QPoint&)),
+    this, SLOT(showLogContextMenu(const QPoint&)));
 
-  QObject::connect(ui.clearAllButton, SIGNAL(clicked()),
-                    this, SLOT(clearAll()));
-  QObject::connect(ui.clearMessagesButton, SIGNAL(clicked()),
-                    this, SLOT(clearMessages()));
+  QObject::connect(
+    ui.clearAllButton, SIGNAL(clicked()),
+    this, SLOT(clearAll()));
+  QObject::connect(
+    ui.clearMessagesButton, SIGNAL(clicked()),
+    this, SLOT(clearMessages()));
 
   QObject::connect(
     ui.messageList->verticalScrollBar(), SIGNAL(valueChanged(int)),
     this, SLOT(userScrolled(int)));
 
   QObject::connect(
-    ui.includeText, SIGNAL(textChanged(const QString &)),
-    this, SLOT(includeFilterUpdated(const QString &)));
+    ui.includeText, SIGNAL(textChanged(const QString&)),
+    this, SLOT(includeFilterUpdated(const QString&)));
 
   QObject::connect(
-    ui.excludeText, SIGNAL(textChanged(const QString &)),
+    ui.excludeText, SIGNAL(textChanged(const QString&)),
     this, SLOT(excludeTextEdited()));
   QObject::connect(
-    ui.excludeText, SIGNAL(cursorPositionChanged(int, int)),
-    this, SLOT(excludeTextEdited()));
+    ui.excludeText, &QLineEdit::cursorPositionChanged,
+    this, &ConsoleWindow::excludeTextEdited);
   QObject::connect(
     ui.excludeText, SIGNAL(editingFinished()),
     this, SLOT(excludeTextEdited()));
@@ -220,18 +272,20 @@ ConsoleWindow::ConsoleWindow(LogDatabase *db)
     this, SLOT(excludeTextEdited()));
 
   QObject::connect(
-    ui.highlightText, SIGNAL(textChanged(const QString &)),
-    this, SLOT(highlightFilterUpdated(const QString &)));
+    ui.highlightText, SIGNAL(textChanged(const QString&)),
+    this, SLOT(highlightFilterUpdated(const QString&)));
 
   // Connect 'Search' text modification to searchIndex, VCM 13 April 2017
   QObject::connect(
-    ui.searchText, SIGNAL(textChanged(const QString &)),
+    ui.searchText, SIGNAL(textChanged(const QString&)),
     this, SLOT(searchIndex()));
   // Connect pushPrev to prevIndex()
-  QObject::connect(ui.pushPrev, SIGNAL(clicked()),
+  QObject::connect(
+    ui.pushPrev, SIGNAL(clicked()),
     this, SLOT(prevIndex()));
   // Connect pushNext to nextIndex()
-  QObject::connect(ui.pushNext, SIGNAL(clicked()),
+  QObject::connect(
+    ui.pushNext, SIGNAL(clicked()),
     this, SLOT(nextIndex()));
 
 
@@ -264,10 +318,12 @@ void ConsoleWindow::clearMessages()
 void ConsoleWindow::saveLogs()
 {
   QString defaultname = QDateTime::currentDateTime().toString(Qt::ISODate) + ".bag";
-  QString filename = QFileDialog::getSaveFileName(this,
-                                                  "Save Logs",
-                                                  QDir::homePath() + QDir::separator() + defaultname,
-                                                  tr("Bag Files (*.bag);;Text Files (*.txt)"));
+  QString filename = QFileDialog::getSaveFileName(
+    this,
+    "Save Logs",
+    QDir::homePath() + QDir::separator() +
+    defaultname,
+    tr("Bag Files (*.bag);;Text Files (*.txt)"));
   if (filename != nullptr && !filename.isEmpty()) {
     db_proxy_->saveToFile(filename);
   }
@@ -282,7 +338,7 @@ void ConsoleWindow::connected(bool connected)
   }
 }
 
-void ConsoleWindow::closeEvent(QCloseEvent *event)
+void ConsoleWindow::closeEvent(QCloseEvent * event)
 {
   QMainWindow::closeEvent(event);
 }
@@ -305,7 +361,7 @@ void ConsoleWindow::nodeSelectionChanged()
   for (int i = 0; i < node_names.size(); i++) {
     node_names[i] = node_names[i].split("/", Qt::SkipEmptyParts).last();
   }
-    
+
   setWindowTitle(QString("SWRI Console (") + node_names.join(", ") + ")");
 }
 
@@ -348,7 +404,7 @@ void ConsoleWindow::messagesAdded()
 }
 
 
-void ConsoleWindow::showLogContextMenu(const QPoint& point)
+void ConsoleWindow::showLogContextMenu(const QPoint & point)
 {
   QMenu contextMenu(tr("Context menu"), ui.messageList);
 
@@ -364,9 +420,10 @@ void ConsoleWindow::showLogContextMenu(const QPoint& point)
   QAction alternate_row_colors(tr("Alternate Row Colors"), ui.messageList);
   alternate_row_colors.setCheckable(true);
   alternate_row_colors.setChecked(ui.messageList->alternatingRowColors());
-  connect(&alternate_row_colors, SIGNAL(toggled(bool)),
-          this, SLOT(toggleAlternateRowColors(bool)));
-            
+  connect(
+    &alternate_row_colors, SIGNAL(toggled(bool)),
+    this, SLOT(toggleAlternateRowColors(bool)));
+
   contextMenu.addAction(&select_all);
   contextMenu.addAction(&copy);
   contextMenu.addAction(&copy_extended);
@@ -397,7 +454,7 @@ void ConsoleWindow::selectAllLogs()
 void ConsoleWindow::copyLogs()
 {
   QStringList buffer;
-  foreach(const QModelIndex &index, ui.messageList->selectionModel()->selectedIndexes())
+  foreach(const QModelIndex & index, ui.messageList->selectionModel()->selectedIndexes())
   {
     buffer << db_proxy_->data(index, Qt::DisplayRole).toString();
   }
@@ -407,7 +464,7 @@ void ConsoleWindow::copyLogs()
 void ConsoleWindow::copyExtendedLogs()
 {
   QStringList buffer;
-  foreach(const QModelIndex &index, ui.messageList->selectionModel()->selectedIndexes())
+  foreach(const QModelIndex & index, ui.messageList->selectionModel()->selectedIndexes())
   {
     buffer << db_proxy_->data(index, LogDatabaseProxyModel::ExtendedLogRole).toString();
   }
@@ -420,11 +477,11 @@ void ConsoleWindow::setFollowNewest(bool follow)
   settings.setValue(SettingsKeys::FOLLOW_NEWEST, follow);
 }
 
-void ConsoleWindow::includeFilterUpdated(const QString &text)
+void ConsoleWindow::includeFilterUpdated(const QString & text)
 {
   QStringList items = text.split(";", Qt::SkipEmptyParts);
   QStringList filtered;
-  
+
   for (int i = 0; i < items.size(); i++) {
     QString x = items[i].trimmed();
     if (!x.isEmpty()) {
@@ -438,7 +495,7 @@ void ConsoleWindow::includeFilterUpdated(const QString &text)
   updateIncludeLabel();
 }
 
-void ConsoleWindow::highlightFilterUpdated(const QString &text)
+void ConsoleWindow::highlightFilterUpdated(const QString & text)
 {
   // Unlike exclude, highlighting never hides anything, so there's no harm
   // in applying it live as the user types -- same as include.
@@ -543,40 +600,32 @@ void ConsoleWindow::updateCurrentIndex(function sF)
   QString searchText = ui.searchText->text();  // actual text to search for
   searchText = searchText.toUpper().trimmed();  // remove lowercase and lead/trailing spaces.
   // next button pushed
-  if(sF == NEXT){
+  if (sF == NEXT) {
     rowSearchStart++;  // start search row after current.
-  }
-  // Previous button pushed
-  else if(sF== PREV){
+  } else if (sF == PREV) {
+    // Previous button pushed
     rowSearchStart--;  // start search row before current
-    increment=-1;  // -1 to move search up instead of down
-  }
-  // search text modified
-  else if(sF==SEARCH )
-  {
-    if (rowSearchStart==-1){
-      rowSearchStart =0;  // for search, no selection (-1) index change to 0
+    increment = -1;  // -1 to move search up instead of down
+  } else if (sF == SEARCH) {
+    // search text modified
+    if (rowSearchStart == -1) {
+      rowSearchStart = 0;  // for search, no selection (-1) index change to 0
     }
-  }
-  else
-  {
+  } else {
     // should not end up here
     printf("Invalid string passed to ConsoleWindow::nextIndex");
     return;
   }
   // calls getItemIndex in log_database_proxy_m, returns new index
-  int newRowIndex = db_proxy_->getItemIndex(searchText,rowSearchStart, increment);
+  int newRowIndex = db_proxy_->getItemIndex(searchText, rowSearchStart, increment);
   ui.messageList->clearSelection();  // clear current selection
-  if(newRowIndex == -1)  // indicates no match.
-  {
+  if (newRowIndex == -1) {  // indicates no match.
     return;
   }
 
-  QModelIndex index = ui.messageList->model()->index(newRowIndex,0);  // defines desired index
+  QModelIndex index = ui.messageList->model()->index(newRowIndex, 0);  // defines desired index
   ui.messageList->setCurrentIndex(index);  // sets desired index, re-centers screen on new index
   ui.checkFollowNewest->setChecked(false);  // stops scrolling if search found
-
-
 }
 
 
@@ -607,7 +656,7 @@ void ConsoleWindow::updateHighlightLabel()
   }
 }
 
-void ConsoleWindow::setFont(const QFont &font)
+void ConsoleWindow::setFont(const QFont & font)
 {
   ui.messageList->setFont(font);
   ui.nodeList->setFont(font);
@@ -619,10 +668,11 @@ void ConsoleWindow::selectMessageFormat()
   QString format = QInputDialog::getText(
     this,
     tr("Message Format"),
-    tr("Format string. Supported tokens: {severity} {name} {function_name}\n"
-       "{file_name} {line_number} {time} {message}\n"
-       "Leave blank to use the Show Timestamps/logger name/function name\n"
-       "options instead."),
+    tr(
+      "Format string. Supported tokens: {severity} {name} {function_name}\n"
+      "{file_name} {line_number} {time} {message}\n"
+      "Leave blank to use the Show Timestamps/logger name/function name\n"
+      "options instead."),
     QLineEdit::Normal,
     db_proxy_->outputFormat(),
     &ok);
@@ -662,17 +712,17 @@ void ConsoleWindow::setHighlightColor()
   chooseButtonColor(ui.highlightColorWidget);
 }
 
-void ConsoleWindow::setNodeColor(const std::string& node, const QColor& color)
+void ConsoleWindow::setNodeColor(const std::string & node, const QColor & color)
 {
   db_proxy_->setNodeColor(node, color);
 }
 
-void ConsoleWindow::clearNodeColor(const std::string& node)
+void ConsoleWindow::clearNodeColor(const std::string & node)
 {
   db_proxy_->clearNodeColor(node);
 }
 
-void ConsoleWindow::chooseButtonColor(QPushButton* widget)
+void ConsoleWindow::chooseButtonColor(QPushButton * widget)
 {
   QColor old_color = getButtonColor(widget);
   QColor color = QColorDialog::getColor(old_color, this);
@@ -681,7 +731,7 @@ void ConsoleWindow::chooseButtonColor(QPushButton* widget)
   }
 }
 
-QColor ConsoleWindow::getButtonColor(const QPushButton* button) const
+QColor ConsoleWindow::getButtonColor(const QPushButton * button) const
 {
   QString ss = button->styleSheet();
   QRegularExpression re("background: (#\\w*);");
@@ -693,39 +743,33 @@ QColor ConsoleWindow::getButtonColor(const QPushButton* button) const
   return old_color;
 }
 
-void ConsoleWindow::updateButtonColor(QPushButton* widget, const QColor& color)
+void ConsoleWindow::updateButtonColor(QPushButton * widget, const QColor & color)
 {
-  QString s("background: #"
-            + QString(color.red() < 16? "0" : "") + QString::number(color.red(),16)
-            + QString(color.green() < 16? "0" : "") + QString::number(color.green(),16)
-            + QString(color.blue() < 16? "0" : "") + QString::number(color.blue(),16) + ";");
+  QString s("background: #" +
+    QString(color.red() < 16 ? "0" : "") + QString::number(color.red(), 16) +
+    QString(color.green() < 16 ? "0" : "") + QString::number(color.green(), 16) +
+    QString(color.blue() < 16 ? "0" : "") + QString::number(color.blue(), 16) + ";");
   widget->setStyleSheet(s);
   widget->update();
 
   if (widget == ui.debugColorWidget) {
     db_proxy_->setDebugColor(color);
-  }
-  else if (widget == ui.infoColorWidget) {
+  } else if (widget == ui.infoColorWidget) {
     db_proxy_->setInfoColor(color);
-  }
-  else if (widget == ui.warnColorWidget) {
+  } else if (widget == ui.warnColorWidget) {
     db_proxy_->setWarnColor(color);
-  }
-  else if (widget == ui.errorColorWidget) {
+  } else if (widget == ui.errorColorWidget) {
     db_proxy_->setErrorColor(color);
-  }
-  else if (widget == ui.fatalColorWidget) {
+  } else if (widget == ui.fatalColorWidget) {
     db_proxy_->setFatalColor(color);
-  }
-  else if (widget == ui.highlightColorWidget) {
+  } else if (widget == ui.highlightColorWidget) {
     db_proxy_->setHighlightColor(color);
-  }
-  else {
+  } else {
     qWarning("Unexpected widget passed to ConsoleWindow::updateButtonColor.");
   }
 }
 
-void ConsoleWindow::loadColorButtonSetting(const QString& key, QPushButton* button)
+void ConsoleWindow::loadColorButtonSetting(const QString & key, QPushButton * button)
 {
   QSettings settings;
   QColor defaultColor;
@@ -736,20 +780,15 @@ void ConsoleWindow::loadColorButtonSetting(const QString& key, QPushButton* butt
     // it stays readable against the current theme's background without us
     // having to hand-pick a gray that only works for one theme.
     defaultColor = QApplication::palette().color(QPalette::PlaceholderText);
-  }
-  else if (button == ui.infoColorWidget) {
+  } else if (button == ui.infoColorWidget) {
     defaultColor = QApplication::palette().color(QPalette::Text);
-  }
-  else if (button == ui.warnColorWidget) {
+  } else if (button == ui.warnColorWidget) {
     defaultColor = QColor(255, 127, 0);
-  }
-  else if (button == ui.errorColorWidget) {
+  } else if (button == ui.errorColorWidget) {
     defaultColor = Qt::red;
-  }
-  else if (button == ui.fatalColorWidget) {
+  } else if (button == ui.fatalColorWidget) {
     defaultColor = Qt::magenta;
-  }
-  else if (button == ui.highlightColorWidget) {
+  } else if (button == ui.highlightColorWidget) {
     // Highlight is the same role Qt uses for its own selection background,
     // so it's already guaranteed to read well against the current theme.
     defaultColor = QApplication::palette().color(QPalette::Highlight);
@@ -812,9 +851,9 @@ void ConsoleWindow::loadSettings()
   // Otherwise fall back to whatever custom format the user last saved via
   // the Message Format dialog, or the legacy fixed layout if neither is set.
   QString envOutputFormat = QString::fromLocal8Bit(qgetenv("RCUTILS_CONSOLE_OUTPUT_FORMAT"));
-  QString outputFormat = envOutputFormat.isEmpty()
-    ? settings.value(SettingsKeys::OUTPUT_FORMAT, "").toString()
-    : envOutputFormat;
+  QString outputFormat = envOutputFormat.isEmpty() ?
+    settings.value(SettingsKeys::OUTPUT_FORMAT, "").toString() :
+    envOutputFormat;
   db_proxy_->setOutputFormat(outputFormat);
 
   // Finally, load the filter contents.
@@ -829,4 +868,3 @@ void ConsoleWindow::loadSettings()
   ui.messageList->setAlternatingRowColors(alternate_row_colors);
 }
 }  // namespace swri_console
-

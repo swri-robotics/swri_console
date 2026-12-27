@@ -4,7 +4,7 @@ if(NOT CMAKE_CXX_STANDARD)
   set(CMAKE_CXX_STANDARD 17)
 endif()
 
-if (CMAKE_COMPILER_IS_GNUCXX OR CMAKE_COMPILER_ID MATCHES "Clang")
+if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
@@ -60,7 +60,7 @@ set(HEADER_FILES
   include/swri_console/rosout_log_loader.h
   include/swri_console/ros_thread.h
   include/swri_console/unix_signal_handler.h
-  )
+)
 
 set(SRC_FILES
   src/bag_reader.cpp
@@ -74,7 +74,7 @@ set(SRC_FILES
   src/ros_thread.cpp
   src/settings_keys.cpp
   src/unix_signal_handler.cpp
-  )
+)
 
 qt_add_resources(RCC_SRCS resources/images.qrc)
 qt_wrap_ui(SRC_FILES ${UI_FILES})
@@ -120,6 +120,17 @@ ament_export_dependencies(
   rmw)
 
 if(BUILD_TESTING)
+  # Parse .h headers as C++ rather than C.
+  set(ament_cmake_cppcheck_LANGUAGE "c++")
+  set(ament_cmake_uncrustify_ADDITIONAL_ARGS LANGUAGE CPP)
+  # This package is also the root of its repository.  ament_copyright checks for
+  # a CONTRIBUTING.md there, so only check the directories with source files.
+  list(APPEND AMENT_LINT_AUTO_EXCLUDE ament_cmake_copyright)
+  find_package(ament_lint_auto REQUIRED)
+  ament_lint_auto_find_test_dependencies()
+  find_package(ament_cmake_copyright REQUIRED)
+  ament_copyright(include scripts src test tools)
+
   find_package(ament_cmake_gtest REQUIRED)
 
   # Each test has its own main(), because it has to create a QApplication.
