@@ -136,12 +136,17 @@ void RosThread::emptyLogQueue(rcl_interfaces::msg::Log::ConstSharedPtr msg)
 
 rclcpp::QoS RosThread::getQos()
 {
+  // Any messages that don't fit in the queue before the next spin are lost.  The
+  // default is 1000 for RosoutQoS and only 10 for BestAvailableQoS, which isn't
+  // enough if many nodes start or log a lot at the same time.
+  const rclcpp::KeepLast queue_size(10000);
+
   // Humble and on can use the same QoS as the standard rosout config. Later versions
   // can use the best available QoS for improved compatibility
 #if RCLCPP_VERSION_GTE(17, 0, 0)
-  return rclcpp::BestAvailableQoS();
+  return rclcpp::BestAvailableQoS(queue_size);
 #else
-  return rclcpp::RosoutQoS();
+  return rclcpp::RosoutQoS(queue_size);
 #endif
 }
 }

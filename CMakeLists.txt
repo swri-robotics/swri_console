@@ -80,13 +80,15 @@ qt_add_resources(RCC_SRCS resources/images.qrc)
 qt_wrap_ui(SRC_FILES ${UI_FILES})
 qt_wrap_cpp(SRC_FILES ${HEADER_FILES})
 
-add_executable(swri_console ${HEADER_FILES} ${SRC_FILES} ${RCC_SRCS} src/main.cpp)
+# Everything except main() is in a static library, so that the tests can use it
+# too.  It isn't installed.
+add_library(${PROJECT_NAME}_core STATIC ${HEADER_FILES} ${SRC_FILES})
 
 if(HAVE_LOGGER_SERVICES)
-  target_compile_definitions(swri_console PRIVATE SWRI_CONSOLE_HAS_LOGGER_SERVICES)
+  target_compile_definitions(${PROJECT_NAME}_core PRIVATE SWRI_CONSOLE_HAS_LOGGER_SERVICES)
 endif()
 
-target_link_libraries(swri_console PUBLIC
+target_link_libraries(${PROJECT_NAME}_core PUBLIC
   Qt${QT_VERSION_MAJOR}::Core
   Qt${QT_VERSION_MAJOR}::Gui
   Qt${QT_VERSION_MAJOR}::Widgets
@@ -97,6 +99,9 @@ target_link_libraries(swri_console PUBLIC
   ${rosbag2_transport_TARGETS}
   rmw::rmw
 )
+
+add_executable(${PROJECT_NAME} ${RCC_SRCS} src/main.cpp)
+target_link_libraries(${PROJECT_NAME} PRIVATE ${PROJECT_NAME}_core)
 
 install(TARGETS ${PROJECT_NAME}
   DESTINATION lib/${PROJECT_NAME}
@@ -113,4 +118,20 @@ ament_export_dependencies(
   rosbag2_storage
   rosbag2_transport
   rmw)
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+
+  # Each test has its own main(), because it has to create a QApplication.
+  function(swri_console_add_test name)
+    # The tests don't need a display.
+    ament_add_gtest(${name} test/${name}.cpp ENV QT_QPA_PLATFORM=offscreen)
+    if(TARGET ${name})
+      target_link_libraries(${name} ${PROJECT_NAME}_core)
+    endif()
+  endfunction()
+
+  swri_console_add_test(test_ros_thread)
+endif()
+
 ament_package()
