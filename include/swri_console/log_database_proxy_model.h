@@ -1,7 +1,6 @@
 // *****************************************************************************
 //
 // Copyright (c) 2026, Southwest Research Institute® (SwRI®)
-// All rights reserved.
 //
 // Redistribution and use in source and binary forms, with or without
 // modification, are permitted provided that the following conditions are met:
@@ -10,39 +9,44 @@
 //     * Redistributions in binary form must reproduce the above copyright
 //       notice, this list of conditions and the following disclaimer in the
 //       documentation and/or other materials provided with the distribution.
-//     * Neither the name of Southwest Research Institute® (SwRI®) nor the
+//     * Neither the name of the Southwest Research Institute® (SwRI®) nor the
 //       names of its contributors may be used to endorse or promote products
 //       derived from this software without specific prior written permission.
 //
 // THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
 // AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
 // IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
-// ARE DISCLAIMED. IN NO EVENT SHALL Southwest Research Institute® BE LIABLE 
-// FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL 
-// DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR 
-// SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER 
-// CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT 
-// LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY 
-// OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
-// DAMAGE.
+// ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+// DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+// (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+// LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+// ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+// SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 // *****************************************************************************
 
-#ifndef SWRI_CONSOLE_LOG_DATABASE_PROXY_MODEL_H_
-#define SWRI_CONSOLE_LOG_DATABASE_PROXY_MODEL_H_
+
+#ifndef SWRI_CONSOLE__LOG_DATABASE_PROXY_MODEL_H_
+#define SWRI_CONSOLE__LOG_DATABASE_PROXY_MODEL_H_
 
 #include <QAbstractListModel>
 #include <QColor>
+#include <QList>
+#include <QObject>
 #include <QRegularExpression>
+#include <QString>
 #include <QStringList>
+#include <Qt>
 
-#include <rclcpp/time.hpp>
-
+#include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <set>
 #include <string>
-#include <deque>
+
+#include <rclcpp/rclcpp.hpp>
 
 namespace swri_console
 {
@@ -53,52 +57,53 @@ struct LogEntry;
 class LogDatabaseProxyModel : public QAbstractListModel
 {
   Q_OBJECT
- 
- public:
-  enum {
+
+public:
+  enum
+  {
     ExtendedLogRole = Qt::UserRole + 0
   };
 
-  explicit LogDatabaseProxyModel(LogDatabase *db);
+  explicit LogDatabaseProxyModel(LogDatabase * db);
   ~LogDatabaseProxyModel() override = default;
 
-  void setNodeFilter(const std::set<std::string> &names);
+  void setNodeFilter(const std::set<std::string> & names);
   void setSeverityFilter(uint8_t severity_mask);
-  void setIncludeFilters(const QStringList &list);
-  void setExcludeFilters(const QStringList &list);
-  void setIncludeRegexpPattern(const QString& pattern);
-  void setExcludeRegexpPattern(const QString& pattern);
-  void setExcludePreviewFilter(const QString& term);
-  void setOutputFormat(const QString& format);
-  const QString& outputFormat() const { return output_format_; }
-  void setHighlightFilters(const QStringList &list);
-  void setHighlightRegexpPattern(const QString& pattern);
-  void setHighlightColor(const QColor& highlight_color);
+  void setIncludeFilters(const QStringList & list);
+  void setExcludeFilters(const QStringList & list);
+  void setIncludeRegexpPattern(const QString & pattern);
+  void setExcludeRegexpPattern(const QString & pattern);
+  void setExcludePreviewFilter(const QString & term);
+  void setOutputFormat(const QString & format);
+  const QString & outputFormat() const {return output_format_;}
+  void setHighlightFilters(const QStringList & list);
+  void setHighlightRegexpPattern(const QString & pattern);
+  void setHighlightColor(const QColor & highlight_color);
   bool isHighlightValid() const;
-  void setDebugColor(const QColor& debug_color);
-  void setInfoColor(const QColor& info_color);
-  void setWarnColor(const QColor& warn_color);
-  void setErrorColor(const QColor& error_color);
-  void setFatalColor(const QColor& fatal_color);
-  void setNodeColor(const std::string& node, const QColor& color);
-  void clearNodeColor(const std::string& node);
-  const std::map<std::string, QColor>& nodeColors() const { return node_colors_; }
+  void setDebugColor(const QColor & debug_color);
+  void setInfoColor(const QColor & info_color);
+  void setWarnColor(const QColor & warn_color);
+  void setErrorColor(const QColor & error_color);
+  void setFatalColor(const QColor & fatal_color);
+  void setNodeColor(const std::string & node, const QColor & color);
+  void clearNodeColor(const std::string & node);
+  const std::map<std::string, QColor> & nodeColors() const {return node_colors_;}
   bool isIncludeValid() const;
   bool isExcludeValid() const;
-  int getItemIndex(const QString& searchText, int index, int increment);
+  int getItemIndex(const QString & searchText, int index, int increment);
   void clearSearchFailure();
 
-  int rowCount(const QModelIndex &parent) const override;
-  QVariant data(const QModelIndex &index, int role) const override;
+  int rowCount(const QModelIndex & parent) const override;
+  QVariant data(const QModelIndex & index, int role) const override;
 
   void reset();
 
-  void saveToFile(const QString& filename) const;
+  void saveToFile(const QString & filename) const;
 
- Q_SIGNALS:
+Q_SIGNALS:
   void messagesAdded();
 
- public Q_SLOTS:
+public Q_SLOTS:
   void handleDatabaseCleared();
   void processNewMessages();
   void processOldMessages();
@@ -111,22 +116,23 @@ class LogDatabaseProxyModel : public QAbstractListModel
   void setColorizeLogs(bool colorize_logs);
   void setUseRegularExpressions(bool useRegexps);
 
- private:
-  void saveBagFile(const QString& filename) const;
-  void saveTextFile(const QString& filename) const;
+private:
+  void saveTextFile(const QString & filename) const;
   void scheduleIdleProcessing();
-  
-  bool acceptLogEntry(const LogEntry &item);
-  bool testIncludeFilter(const LogEntry &item);
-  bool matchesExcludePreview(const LogEntry &item) const;
-  bool matchesHighlight(const LogEntry &item) const;
+
+  bool acceptLogEntry(const LogEntry & item);
+  bool testIncludeFilter(const LogEntry & item);
+  bool matchesExcludePreview(const LogEntry & item) const;
+  bool matchesHighlight(const LogEntry & item) const;
   void repaintBackgrounds();
-  void formatTimestamp(const rclcpp::Time &stamp, char *buf, size_t size) const;
+  void formatTimestamp(const rclcpp::Time & stamp, char * buf, size_t size) const;
   void parseOutputFormat();
-  int entryLineCount(const LogEntry &item) const;
-  QString formatCustomLine(const LogEntry &item, int line_index) const;
-  QString substituteTokens(const QString &line_template, const LogEntry &item, const QString &message) const;
-  
+  int entryLineCount(const LogEntry & item) const;
+  QString formatCustomLine(const LogEntry & item, int line_index) const;
+  QString substituteTokens(
+    const QString & line_template, const LogEntry & item,
+    const QString & message) const;
+
   std::set<std::string> names_;
   uint8_t severity_mask_;
   bool colorize_logs_;
@@ -141,14 +147,17 @@ class LogDatabaseProxyModel : public QAbstractListModel
   // items, while the underlying log database stores multi-line
   // messages.  The LineMap struct is used to map our item indices to
   // the log & line that it represents.
-  struct LineMap {
+  struct LineMap
+  {
     size_t log_index;
     int line_index;
 
-    LineMap() : log_index(0), line_index(0) {}
-    LineMap(size_t log, int line) : log_index(log), line_index(line) {}
+    LineMap()
+    : log_index(0), line_index(0) {}
+    LineMap(size_t log, int line)
+    : log_index(log), line_index(line) {}
   };
-  
+
   size_t latest_log_index_;
   std::deque<LineMap> msg_mapping_;
 
@@ -197,11 +206,13 @@ class LogDatabaseProxyModel : public QAbstractListModel
   // Color..." menu.  Absent entries mean "no override for this node".
   std::map<std::string, QColor> node_colors_;
 
-  LogDatabase *db_;
+  LogDatabase * db_;
 
-  QString failedSearchText_;  // stores last failed search text, used to minimize looping through full data set, VCM 26 April 2017
+  // stores last failed search text, used to minimize looping through full data set,
+  // VCM 26 April 2017
+  QString failedSearchText_;
   int failedSearchIndex_;  // stores last index of failed search text, VCM 26 April 2017
-
 };
-}  // swri_console
-#endif  // SWRI_CONSOLE_LOG_DATABASE_PROXY_MODEL_H_
+}  // namespace swri_console
+
+#endif  // SWRI_CONSOLE__LOG_DATABASE_PROXY_MODEL_H_
