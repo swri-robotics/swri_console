@@ -142,6 +142,7 @@ if(BUILD_TESTING)
     endif()
   endfunction()
 
+  swri_console_add_test(test_bag_reader)
   swri_console_add_test(test_ros_thread)
   swri_console_add_test(test_rosout_log_loader)
 endif()

@@ -33,10 +33,13 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QMessageBox>
 #include <QtGlobal>
 
+#include <exception>
+
+#include <cstddef>
 #include <memory>
-#include <stdexcept>
 #include <string>
 
 #include <rclcpp/rclcpp.hpp>
@@ -46,58 +49,88 @@
 
 namespace swri_console
 {
-void BagReader::readBagFile(const QString & filename)
+QString BagReader::readBagFile(const QString & filename)
 {
-  rosbag2_storage::StorageOptions storage_options;
-  storage_options.uri = filename.toStdString();
-  auto reader = rosbag2_transport::ReaderWriterFactory::make_reader(storage_options);
+  size_t message_count = 0;
+  size_t damaged_count = 0;
+  QString error;
+  // Every one of these functions throws an exception if there's something wrong with the bag.
   try {
+    rosbag2_storage::StorageOptions storage_options;
+    storage_options.uri = filename.toStdString();
+    auto reader = rosbag2_transport::ReaderWriterFactory::make_reader(storage_options);
     reader->open(storage_options);
-  } catch (const std::runtime_error & e) {
-    qCritical() << "Bag " << filename << " failed to open with error: " << e.what();
-    return;
-  }
 
-  while (reader->has_next()) {
-    auto msg = reader->read_next();
+    const rclcpp::Serialization<rcl_interfaces::msg::Log> serialization;
+    while (reader->has_next()) {
+      auto msg = reader->read_next();
 
-    if (msg->topic_name != "/rosout") {
-      continue;
+      if (msg->topic_name != "/rosout") {
+        continue;
+      }
+
+      auto log = std::make_shared<rcl_interfaces::msg::Log>();
+      try {
+        rclcpp::SerializedMessage serialized_msg(*msg->serialized_data);
+        serialization.deserialize_message(&serialized_msg, log.get());
+      } catch (const std::exception & e) {
+        // The messages after it can still be good.
+        qWarning() << "Skipped a damaged message in" << filename << ":" << e.what();
+        damaged_count++;
+        continue;
+      }
+
+      message_count++;
+      emit logReceived(log);
     }
-
-    // Deserialize the message
-    rclcpp::SerializedMessage serialized_msg(*msg->serialized_data);
-    auto log = std::make_shared<rcl_interfaces::msg::Log>();
-    rclcpp::Serialization<rcl_interfaces::msg::Log> serialization_;
-    serialization_.deserialize_message(&serialized_msg, log.get());
-
-    emit logReceived(log);
+  } catch (const std::exception & e) {
+    error = message_count == 0 ?
+      tr("The bag could not be read: %1").arg(e.what()) :
+      tr("The bag could not be read completely: %1").arg(e.what());
   }
 
-  qInfo() << "Finished reading " << filename;
+  // This also shows the messages that were read before an error.
   emit finishedReading();
+
+  if (error.isEmpty() && damaged_count > 0) {
+    error = tr("Some messages were skipped, because they are damaged: %1").arg(damaged_count);
+  } else if (error.isEmpty() && message_count == 0) {
+    error = tr(
+      "The bag has no messages on /rosout. If it should have some, it could be incomplete.");
+  }
+  if (error.isEmpty()) {
+    qInfo() << "Finished reading " << filename;
+  } else {
+    qWarning() << "Problem reading" << filename << ":" << error;
+  }
+  return error;
 }
 
 void BagReader::promptForBagFile()
 {
+  // rosbag2 adds .zstd to the names of compressed files.
   QString filename = QFileDialog::getOpenFileName(
     nullptr,
     tr("Open Bag File"),
     QDir::homePath(),
-    tr("Bag Files (*.mcap *.db3)"));
+    tr("Bag Files (*.mcap *.db3 *.mcap.zstd *.db3.zstd)"));
 
-  if (filename != nullptr) {
-    QString bagDir = QFileInfo(filename).dir().absolutePath();
-    qInfo() << "Reading bag directory:" << bagDir;
+  if (filename.isEmpty()) {
+    return;
+  }
 
-    if (!QFileInfo::exists(bagDir + "/metadata.yaml")) {
-      qWarning() << "Bag directory " << bagDir <<
-        " does not contain metadata.yaml. Reading may fail.";
-      readBagFile(filename);
-      return;
-    }
+  QString path = QFileInfo(filename).dir().absolutePath();
+  if (QFileInfo::exists(path + "/metadata.yaml")) {
+    qInfo() << "Reading bag directory:" << path;
+  } else {
+    qWarning() << "Bag directory " << path <<
+      " does not contain metadata.yaml. Reading may fail.";
+    path = filename;
+  }
 
-    readBagFile(bagDir);
+  const QString error = readBagFile(path);
+  if (!error.isEmpty()) {
+    QMessageBox::warning(nullptr, tr("Open Bag File"), path + "\n\n" + error);
   }
 }
 }  // namespace swri_console

@@ -44,15 +44,17 @@ class BagReader : public QObject
 public:
   /**
    * Reads a bag file at the specified path.  Any log messages that were broadcast on the
-   * /rosout topic will be loaded and displayed.
-   * @param[in] filename The name of the bag file to load.
+   * /rosout topic will be loaded and displayed.  Damaged messages are skipped.
+   * @param[in] filename The name of the bag file, or of a directory with its metadata.yaml.
+   * @return A description of any problems for the user, or an empty string.
    */
-  void readBagFile(const QString & filename);
+  QString readBagFile(const QString & filename);
 
 public Q_SLOTS:
   /**
    * Displays a file dialog that prompts the user to pick a bag file.  After picking a bag
-   * file, log messages in the bag will be read and displayed in the log console.
+   * file, log messages in the bag will be read and displayed in the log console.  Any
+   * problems are shown in a message box.
    */
   void promptForBagFile();
 
@@ -64,7 +66,7 @@ Q_SIGNALS:
   void logReceived(const rcl_interfaces::msg::Log::ConstSharedPtr);
 
   /**
-   * Emitted after we're completely done reading the bag file.
+   * Emitted after we're completely done reading the bag file, even if there was a problem.
    */
   void finishedReading();
 };
