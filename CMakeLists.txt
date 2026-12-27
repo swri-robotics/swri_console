@@ -143,6 +143,7 @@ if(BUILD_TESTING)
   endfunction()
 
   swri_console_add_test(test_ros_thread)
+  swri_console_add_test(test_rosout_log_loader)
 endif()
 
 ament_package()

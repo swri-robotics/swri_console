@@ -485,7 +485,7 @@
     <string>Read &amp;Log File...</string>
    </property>
    <property name="toolTip">
-    <string>Read a rosout.log file</string>
+    <string>Read a ROS 2 log file</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+L</string>
