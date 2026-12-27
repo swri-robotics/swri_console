@@ -36,8 +36,11 @@
 #include <QMetaType>
 
 #include <algorithm>
+#include <chrono>
 #include <functional>
 #include <memory>
+#include <string>
+#include <thread>
 #include <vector>
 
 #include <rcl_interfaces/msg/log.hpp>
@@ -85,25 +88,37 @@ TEST(RosThread, ReceivesEveryMessageOfABurst)
   auto publisher = node->create_publisher<Log>(
     "/rosout", rclcpp::QoS(message_count).reliable().transient_local());
   thread.start();
-  const bool is_connected = waitFor([&]() {return publisher->get_subscription_count() > 0;});
+
+  // Other nodes can publish to /rosout too, including the ones in this test.
+  const auto received = [&](const std::string& logger) {
+      return std::count_if(
+        database.log().begin(), database.log().end(),
+        [&](const swri_console::LogEntry& entry) {return entry.node == logger;});
+    };
+
+  // The publisher can find the subscription before the subscription finds the
+  // publisher, and the first messages can be lost until then.  Wait until one
+  // arrives, because this only tests the queue.
+  Log message;
+  message.level = Log::INFO;
+  message.name = "connection";
+  const bool is_connected = waitFor([&]() {
+        publisher->publish(message);
+        // Without a pause, these would fill the queue.
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        QCoreApplication::processEvents();
+        return received("connection") > 0;
+      });
   EXPECT_TRUE(is_connected);
 
-  Log message;
   message.name = "burst";
-  message.level = Log::INFO;
   for (int i = 0; i < message_count; i++) {
     message.line = i;
     publisher->publish(message);
   }
 
-  // Other nodes can publish to /rosout too, including the ones in this test.
-  const auto received = [&]() {
-      return std::count_if(
-        database.log().begin(), database.log().end(),
-        [](const swri_console::LogEntry& entry) {return entry.node == "burst";});
-    };
-  waitFor([&]() {return received() >= message_count;});
-  EXPECT_EQ(message_count, received());
+  waitFor([&]() {return received("burst") >= message_count;});
+  EXPECT_EQ(message_count, received("burst"));
 
   thread.shutdown();
   EXPECT_TRUE(thread.wait(5000));
