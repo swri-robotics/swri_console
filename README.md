@@ -23,37 +23,37 @@ Build Status
 
 ### Branches
 
-&nbsp; | **Humble** | **Jazzy** | **Kilted** | **Lyrical** | **Rolling**
-:--- | :---: | :---: | :---: | :---: | :---:
-Branch | [`humble`](https://github.com/swri-robotics/swri_console/tree/ros2-devel) | [`jazzy`](https://github.com/swri-robotics/swri_console/tree/ros2-devel) | [`kilted`](https://github.com/swri-robotics/swri_console/tree/ros2-devel) | [`lyrical`](https://github.com/swri-robotics/swri_console/tree/ros2-devel) | [`rolling`](https://github.com/swri-robotics/swri_console/tree/ros2-devel)
+&nbsp; | **Humble** | **Jazzy** | **Lyrical** | **Rolling**
+:--- | :---: | :---: | :---: | :---:
+Branch | [`humble`](https://github.com/swri-robotics/swri_console/tree/ros2-devel) | [`jazzy`](https://github.com/swri-robotics/swri_console/tree/ros2-devel) | [`lyrical`](https://github.com/swri-robotics/swri_console/tree/ros2-devel) | [`rolling`](https://github.com/swri-robotics/swri_console/tree/ros2-devel)
 
 ### Released Versions
 
-&nbsp; | **Humble** | **Jazzy** | **Kilted** | **Lyrical** | **Rolling**
-:--- | :---: | :---: | :---: | :---: | :---:
-Version | [![ROS2 Humble](https://img.shields.io/ros/v/humble/swri_console.svg?style=flat-square)](https://index.ros.org/r/swri_console/#humble) | [![ROS2 Jazzy](https://img.shields.io/ros/v/jazzy/swri_console.svg?style=flat-square)](https://index.ros.org/r/swri_console/#jazzy) | [![ROS2 Kilted](https://img.shields.io/ros/v/kilted/swri_console.svg?style=flat-square)](https://index.ros.org/r/swri_console/#kilted) | [![ROS2 Lyrical](https://img.shields.io/ros/v/lyrical/swri_console.svg?style=flat-square)](https://index.ros.org/r/swri_console/#lyrical) | [![ROS2 Rolling](https://img.shields.io/ros/v/rolling/swri_console.svg?style=flat-square)](https://index.ros.org/r/swri_console/#rolling)
+&nbsp; | **Humble** | **Jazzy** | **Lyrical** | **Rolling**
+:--- | :---: | :---: | :---: | :---:
+Version | [![ROS2 Humble](https://img.shields.io/ros/v/humble/swri_console.svg?style=flat-square)](https://index.ros.org/r/swri_console/#humble) | [![ROS2 Jazzy](https://img.shields.io/ros/v/jazzy/swri_console.svg?style=flat-square)](https://index.ros.org/r/swri_console/#jazzy) | [![ROS2 Lyrical](https://img.shields.io/ros/v/lyrical/swri_console.svg?style=flat-square)](https://index.ros.org/r/swri_console/#lyrical) | [![ROS2 Rolling](https://img.shields.io/ros/v/rolling/swri_console.svg?style=flat-square)](https://index.ros.org/r/swri_console/#rolling)
 
 ### CI
 
-&nbsp; | **Humble** | **Jazzy** | **Kilted** | **Lyrical** | **Rolling**
-:--- | :---: | :---: | :---: | :---: | :---:
-GitHub Actions | [![CI](https://github.com/swri-robotics/swri_console/actions/workflows/humble.yml/badge.svg?branch=ros2-devel)](https://github.com/swri-robotics/swri_console/blob/ros2-devel/.github/workflows/humble.yml) | [![CI](https://github.com/swri-robotics/swri_console/actions/workflows/jazzy.yml/badge.svg?branch=ros2-devel)](https://github.com/swri-robotics/swri_console/blob/ros2-devel/.github/workflows/jazzy.yml) | [![CI](https://github.com/swri-robotics/swri_console/actions/workflows/kilted.yml/badge.svg?branch=ros2-devel)](https://github.com/swri-robotics/swri_console/blob/ros2-devel/.github/workflows/kilted.yml) | [![CI](https://github.com/swri-robotics/swri_console/actions/workflows/lyrical.yml/badge.svg?branch=ros2-devel)](https://github.com/swri-robotics/swri_console/blob/ros2-devel/.github/workflows/lyrical.yml) | [![CI](https://github.com/swri-robotics/swri_console/actions/workflows/rolling.yml/badge.svg?branch=ros2-devel)](https://github.com/swri-robotics/swri_console/blob/ros2-devel/.github/workflows/rolling.yml)
+&nbsp; | **Humble** | **Jazzy** | **Lyrical** | **Rolling**
+:--- | :---: | :---: | :---: | :---:
+GitHub Actions | [![CI](https://github.com/swri-robotics/swri_console/actions/workflows/humble.yml/badge.svg?branch=ros2-devel)](https://github.com/swri-robotics/swri_console/blob/ros2-devel/.github/workflows/humble.yml) | [![CI](https://github.com/swri-robotics/swri_console/actions/workflows/jazzy.yml/badge.svg?branch=ros2-devel)](https://github.com/swri-robotics/swri_console/blob/ros2-devel/.github/workflows/jazzy.yml) | [![CI](https://github.com/swri-robotics/swri_console/actions/workflows/lyrical.yml/badge.svg?branch=ros2-devel)](https://github.com/swri-robotics/swri_console/blob/ros2-devel/.github/workflows/lyrical.yml) | [![CI](https://github.com/swri-robotics/swri_console/actions/workflows/rolling.yml/badge.svg?branch=ros2-devel)](https://github.com/swri-robotics/swri_console/blob/ros2-devel/.github/workflows/rolling.yml)
 
 ### amd64 dev
 
-&nbsp; | **Humble** | **Jazzy** | **Kilted** | **Lyrical** | **Rolling**
-:--- | :---: | :---: | :---: | :---: | :---:
-[`swri_console`](https://github.com/swri-robotics/swri_console) | [![dev](https://build.ros2.org/buildStatus/icon?job=Hdev__swri_console__ubuntu_jammy_amd64)](https://build.ros2.org/job/Hdev__swri_console__ubuntu_jammy_amd64/) | [![dev](https://build.ros2.org/buildStatus/icon?job=Jdev__swri_console__ubuntu_noble_amd64)](https://build.ros2.org/job/Jdev__swri_console__ubuntu_noble_amd64/) | [![dev](https://build.ros2.org/buildStatus/icon?job=Kdev__swri_console__ubuntu_noble_amd64)](https://build.ros2.org/job/Kdev__swri_console__ubuntu_noble_amd64/) | [![dev](https://build.ros2.org/buildStatus/icon?job=Ldev__swri_console__ubuntu_resolute_amd64)](https://build.ros2.org/job/Ldev__swri_console__ubuntu_resolute_amd64/) | [![dev](https://build.ros2.org/buildStatus/icon?job=Rdev__swri_console__ubuntu_resolute_amd64)](https://build.ros2.org/job/Rdev__swri_console__ubuntu_resolute_amd64/)
+&nbsp; | **Humble** | **Jazzy** | **Lyrical** | **Rolling**
+:--- | :---: | :---: | :---: | :---:
+[`swri_console`](https://github.com/swri-robotics/swri_console) | [![dev](https://build.ros2.org/buildStatus/icon?job=Hdev__swri_console__ubuntu_jammy_amd64)](https://build.ros2.org/job/Hdev__swri_console__ubuntu_jammy_amd64/) | [![dev](https://build.ros2.org/buildStatus/icon?job=Jdev__swri_console__ubuntu_noble_amd64)](https://build.ros2.org/job/Jdev__swri_console__ubuntu_noble_amd64/) | [![dev](https://build.ros2.org/buildStatus/icon?job=Ldev__swri_console__ubuntu_resolute_amd64)](https://build.ros2.org/job/Ldev__swri_console__ubuntu_resolute_amd64/) | [![dev](https://build.ros2.org/buildStatus/icon?job=Rdev__swri_console__ubuntu_resolute_amd64)](https://build.ros2.org/job/Rdev__swri_console__ubuntu_resolute_amd64/)
 
 ### amd64 bin
 
-Package | **Humble** | **Jazzy** | **Kilted** | **Lyrical** | **Rolling**
-:--- | :---: | :---: | :---: | :---: | :---:
-[`swri_console`](https://index.ros.org/p/swri_console/) | [![bin](https://build.ros2.org/buildStatus/icon?job=Hbin_uJ64__swri_console__ubuntu_jammy_amd64__binary)](https://build.ros2.org/job/Hbin_uJ64__swri_console__ubuntu_jammy_amd64__binary/) | [![bin](https://build.ros2.org/buildStatus/icon?job=Jbin_uN64__swri_console__ubuntu_noble_amd64__binary)](https://build.ros2.org/job/Jbin_uN64__swri_console__ubuntu_noble_amd64__binary/) | [![bin](https://build.ros2.org/buildStatus/icon?job=Kbin_uN64__swri_console__ubuntu_noble_amd64__binary)](https://build.ros2.org/job/Kbin_uN64__swri_console__ubuntu_noble_amd64__binary/) | [![bin](https://build.ros2.org/buildStatus/icon?job=Lbin_uR64__swri_console__ubuntu_resolute_amd64__binary)](https://build.ros2.org/job/Lbin_uR64__swri_console__ubuntu_resolute_amd64__binary/) | [![bin](https://build.ros2.org/buildStatus/icon?job=Rbin_uR64__swri_console__ubuntu_resolute_amd64__binary)](https://build.ros2.org/job/Rbin_uR64__swri_console__ubuntu_resolute_amd64__binary/)
+Package | **Humble** | **Jazzy** | **Lyrical** | **Rolling**
+:--- | :---: | :---: | :---: | :---:
+[`swri_console`](https://index.ros.org/p/swri_console/) | [![bin](https://build.ros2.org/buildStatus/icon?job=Hbin_uJ64__swri_console__ubuntu_jammy_amd64__binary)](https://build.ros2.org/job/Hbin_uJ64__swri_console__ubuntu_jammy_amd64__binary/) | [![bin](https://build.ros2.org/buildStatus/icon?job=Jbin_uN64__swri_console__ubuntu_noble_amd64__binary)](https://build.ros2.org/job/Jbin_uN64__swri_console__ubuntu_noble_amd64__binary/) | [![bin](https://build.ros2.org/buildStatus/icon?job=Lbin_uR64__swri_console__ubuntu_resolute_amd64__binary)](https://build.ros2.org/job/Lbin_uR64__swri_console__ubuntu_resolute_amd64__binary/) | [![bin](https://build.ros2.org/buildStatus/icon?job=Rbin_uR64__swri_console__ubuntu_resolute_amd64__binary)](https://build.ros2.org/job/Rbin_uR64__swri_console__ubuntu_resolute_amd64__binary/)
 
 ### arm64 bin
 
-Package | **Humble** | **Jazzy** | **Kilted** | **Lyrical** | **Rolling**
-:--- | :---: | :---: | :---: | :---: | :---:
-[`swri_console`](https://index.ros.org/p/swri_console/) | [![bin](https://build.ros2.org/buildStatus/icon?job=Hbin_ujv8_uJv8__swri_console__ubuntu_jammy_arm64__binary)](https://build.ros2.org/job/Hbin_ujv8_uJv8__swri_console__ubuntu_jammy_arm64__binary/) | [![bin](https://build.ros2.org/buildStatus/icon?job=Jbin_unv8_uNv8__swri_console__ubuntu_noble_arm64__binary)](https://build.ros2.org/job/Jbin_unv8_uNv8__swri_console__ubuntu_noble_arm64__binary/) | [![bin](https://build.ros2.org/buildStatus/icon?job=Kbin_unv8_uNv8__swri_console__ubuntu_noble_arm64__binary)](https://build.ros2.org/job/Kbin_unv8_uNv8__swri_console__ubuntu_noble_arm64__binary/) | not built | not built
+Package | **Humble** | **Jazzy** | **Lyrical** | **Rolling**
+:--- | :---: | :---: | :---: | :---:
+[`swri_console`](https://index.ros.org/p/swri_console/) | [![bin](https://build.ros2.org/buildStatus/icon?job=Hbin_ujv8_uJv8__swri_console__ubuntu_jammy_arm64__binary)](https://build.ros2.org/job/Hbin_ujv8_uJv8__swri_console__ubuntu_jammy_arm64__binary/) | [![bin](https://build.ros2.org/buildStatus/icon?job=Jbin_unv8_uNv8__swri_console__ubuntu_noble_arm64__binary)](https://build.ros2.org/job/Jbin_unv8_uNv8__swri_console__ubuntu_noble_arm64__binary/) | not built | not built
 

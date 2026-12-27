@@ -20,9 +20,8 @@ find_package(rosbag2_storage REQUIRED)
 find_package(rosbag2_transport REQUIRED)
 
 ### QT PACKAGES ###
-# Prefer Qt5. This is because jazzy and kilted have both Qt5
-# and Qt6 installed, but Rqt is build against Qt5. Lyrical does
-# not have Qt5, so it will build against Qt6 in that case
+# Prefer Qt5, because it's the version that rosdep installs on Humble and
+# Jazzy, even if Qt6 is installed too. Lyrical and newer only install Qt6.
 find_package(Qt5 QUIET COMPONENTS Core Gui Widgets)
 if(Qt5_FOUND)
   set(QT_VERSION_MAJOR 5)
