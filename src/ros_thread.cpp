@@ -27,7 +27,7 @@
 // *****************************************************************************
 
 
-#include "swri_console/ros_thread.h"
+#include "swri_console/ros_thread.hpp"
 
 #include <algorithm>
 #include <cstddef>

@@ -27,7 +27,7 @@
 // *****************************************************************************
 
 
-#include "swri_console/bag_reader.h"
+#include "swri_console/bag_reader.hpp"
 
 #include <QDebug>
 #include <QDir>

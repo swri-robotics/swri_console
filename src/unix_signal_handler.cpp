@@ -27,7 +27,7 @@
 // *****************************************************************************
 
 
-#include "swri_console/unix_signal_handler.h"
+#include "swri_console/unix_signal_handler.hpp"
 
 #include <QCoreApplication>
 #include <QSocketNotifier>

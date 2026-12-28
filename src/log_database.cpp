@@ -27,7 +27,7 @@
 // *****************************************************************************
 
 
-#include "swri_console/log_database.h"
+#include "swri_console/log_database.hpp"
 
 #include <QChar>
 

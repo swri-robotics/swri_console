@@ -27,8 +27,8 @@
 // *****************************************************************************
 
 
-#ifndef SWRI_CONSOLE__BAG_READER_H_
-#define SWRI_CONSOLE__BAG_READER_H_
+#ifndef SWRI_CONSOLE__ROSOUT_LOG_LOADER_HPP_
+#define SWRI_CONSOLE__ROSOUT_LOG_LOADER_HPP_
 
 #include <QObject>
 #include <QString>
@@ -37,39 +37,39 @@
 
 namespace swri_console
 {
-class BagReader : public QObject
+class RosoutLogLoader : public QObject
 {
   Q_OBJECT
 
 public:
   /**
-   * Reads a bag file at the specified path.  Any log messages that were broadcast on the
-   * /rosout topic will be loaded and displayed.  Damaged messages are skipped.
-   * @param[in] filename The name of the bag file, or of a directory with its metadata.yaml.
-   * @return A description of any problems for the user, or an empty string.
+   * Reads a log file that was written by a ROS 2 node or by ros2 launch.
+   *
+   * Lines without a header are part of the message before them.
    */
-  QString readBagFile(const QString & filename);
+  void loadRosLog(const QString & filename);
+
+  /**
+   * Reads every log file in a directory, but not in its subdirectories.
+   */
+  void loadRosLogDirectory(const QString & logdirectory_name);
 
 public Q_SLOTS:
-  /**
-   * Displays a file dialog that prompts the user to pick a bag file.  After picking a bag
-   * file, log messages in the bag will be read and displayed in the log console.  Any
-   * problems are shown in a message box.
-   */
-  void promptForBagFile();
+  void promptForLogFile();
+  void promptForLogDirectory();
 
 Q_SIGNALS:
   /**
    * Emitted every time a log message is received.  This will likely be emitted several times
-   * per bag file; finishedReading will be emitted when we're done.
+   * per log file; finishedReading will be emitted when we're done.
    */
-  void logReceived(const rcl_interfaces::msg::Log::ConstSharedPtr);
+  void logReceived(const rcl_interfaces::msg::Log::ConstSharedPtr msg);
 
   /**
-   * Emitted after we're completely done reading the bag file, even if there was a problem.
+   * Emitted after we're completely done reading the log file.
    */
   void finishedReading();
 };
 }  // namespace swri_console
 
-#endif  // SWRI_CONSOLE__BAG_READER_H_
+#endif  // SWRI_CONSOLE__ROSOUT_LOG_LOADER_HPP_

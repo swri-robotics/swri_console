@@ -26,8 +26,8 @@
 //
 // *****************************************************************************
 
-#ifndef SWRI_CONSOLE__THEME_H_
-#define SWRI_CONSOLE__THEME_H_
+#ifndef SWRI_CONSOLE__THEME_HPP_
+#define SWRI_CONSOLE__THEME_HPP_
 
 #include <QColor>
 #include <QPalette>
@@ -94,4 +94,4 @@ public:
 };
 }  // namespace swri_console
 
-#endif  // SWRI_CONSOLE__THEME_H_
+#endif  // SWRI_CONSOLE__THEME_HPP_

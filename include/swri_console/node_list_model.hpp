@@ -27,8 +27,8 @@
 // *****************************************************************************
 
 
-#ifndef SWRI_CONSOLE__NODE_LIST_MODEL_H_
-#define SWRI_CONSOLE__NODE_LIST_MODEL_H_
+#ifndef SWRI_CONSOLE__NODE_LIST_MODEL_HPP_
+#define SWRI_CONSOLE__NODE_LIST_MODEL_HPP_
 
 #include <QAbstractListModel>
 #include <QModelIndex>
@@ -70,4 +70,4 @@ private:
 };
 }  // namespace swri_console
 
-#endif  // SWRI_CONSOLE__NODE_LIST_MODEL_H_
+#endif  // SWRI_CONSOLE__NODE_LIST_MODEL_HPP_

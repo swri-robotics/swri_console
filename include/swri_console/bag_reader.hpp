@@ -27,89 +27,49 @@
 // *****************************************************************************
 
 
-#ifndef SWRI_CONSOLE__LOG_DATABASE_H_
-#define SWRI_CONSOLE__LOG_DATABASE_H_
+#ifndef SWRI_CONSOLE__BAG_READER_HPP_
+#define SWRI_CONSOLE__BAG_READER_HPP_
 
-#include <QList>
 #include <QObject>
 #include <QString>
-#include <QStringList>
-
-#include <cstddef>
-#include <cstdint>
-#include <deque>
-#include <map>
-#include <string>
-#include <vector>
 
 #include <rcl_interfaces/msg/log.hpp>
-#include <rclcpp/rclcpp.hpp>
 
 namespace swri_console
 {
-struct LogEntry
-{
-  rclcpp::Time stamp;
-  uint8_t level_mask;
-  std::string node;
-  std::string file;
-  std::string function;
-  uint32_t line;
-  QStringList text;
-
-  void setLogLvl(uint8_t ros_log_lvl)
-  {
-    level = ros_log_lvl;
-    switch (ros_log_lvl) {
-      case rcl_interfaces::msg::Log::DEBUG: level_mask = 0x01; break;
-      case rcl_interfaces::msg::Log::INFO: level_mask = 0x02; break;
-      case rcl_interfaces::msg::Log::WARN: level_mask = 0x04; break;
-      case rcl_interfaces::msg::Log::ERROR: level_mask = 0x08; break;
-      case rcl_interfaces::msg::Log::FATAL: level_mask = 0x10; break;
-      default: level_mask = 0x01; break;
-    }
-  }
-
-  uint8_t getLogLvl(void) const {return level;}
-
-private:
-  uint8_t level;
-};
-
-class LogDatabase : public QObject
+class BagReader : public QObject
 {
   Q_OBJECT
 
 public:
-  LogDatabase();
-  ~LogDatabase() override = default;
-
-  void clear();
-  const std::deque<LogEntry> & log() {return log_;}
   /**
-   * Returns the time of the earliest message, ignoring the ones with a time of 0.
+   * Reads a bag file at the specified path.  Any log messages that were broadcast on the
+   * /rosout topic will be loaded and displayed.  Damaged messages are skipped.
+   * @param[in] filename The name of the bag file, or of a directory with its metadata.yaml.
+   * @return A description of any problems for the user, or an empty string.
    */
-  const rclcpp::Time & minTime() const {return min_time_;}
-
-  const std::map<std::string, size_t> & messageCounts() const {return msg_counts_;}
-
-Q_SIGNALS:
-  void databaseCleared();
-  void messagesAdded();
-  void minTimeUpdated();
+  QString readBagFile(const QString & filename);
 
 public Q_SLOTS:
-  void queueMessage(const rcl_interfaces::msg::Log::ConstSharedPtr msg);
-  void queueMessages(const std::vector<rcl_interfaces::msg::Log::ConstSharedPtr> & msgs);
-  void processQueue();
+  /**
+   * Displays a file dialog that prompts the user to pick a bag file.  After picking a bag
+   * file, log messages in the bag will be read and displayed in the log console.  Any
+   * problems are shown in a message box.
+   */
+  void promptForBagFile();
 
-private:
-  std::map<std::string, size_t> msg_counts_;
-  std::deque<LogEntry> log_;
-  std::deque<LogEntry> new_msgs_;
+Q_SIGNALS:
+  /**
+   * Emitted every time a log message is received.  This will likely be emitted several times
+   * per bag file; finishedReading will be emitted when we're done.
+   */
+  void logReceived(const rcl_interfaces::msg::Log::ConstSharedPtr);
 
-  rclcpp::Time min_time_;
-};  // class LogDatabase
+  /**
+   * Emitted after we're completely done reading the bag file, even if there was a problem.
+   */
+  void finishedReading();
+};
 }  // namespace swri_console
 
-#endif  // SWRI_CONSOLE__LOG_DATABASE_H_
+#endif  // SWRI_CONSOLE__BAG_READER_HPP_

@@ -27,7 +27,7 @@
 // *****************************************************************************
 
 
-#include "swri_console/node_list_model.h"
+#include "swri_console/node_list_model.hpp"
 
 #include <QString>
 #include <Qt>
@@ -37,7 +37,7 @@
 #include <cstdio>
 #include <utility>
 
-#include "swri_console/log_database.h"
+#include "swri_console/log_database.hpp"
 
 namespace swri_console
 {

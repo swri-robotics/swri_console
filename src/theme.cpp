@@ -26,7 +26,7 @@
 //
 // *****************************************************************************
 
-#include "swri_console/theme.h"
+#include "swri_console/theme.hpp"
 
 #include <QApplication>
 #include <QBrush>
@@ -55,7 +55,7 @@
 #include <utility>
 #include <vector>
 
-#include "swri_console/settings_keys.h"
+#include "swri_console/settings_keys.hpp"
 
 /// The style sheet is in a static library, so it isn't available without this.  Qt
 /// requires calling this macro outside of any namespace.

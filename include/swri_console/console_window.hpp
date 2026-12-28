@@ -27,8 +27,8 @@
 // *****************************************************************************
 
 
-#ifndef SWRI_CONSOLE__CONSOLE_WINDOW_H_
-#define SWRI_CONSOLE__CONSOLE_WINDOW_H_
+#ifndef SWRI_CONSOLE__CONSOLE_WINDOW_HPP_
+#define SWRI_CONSOLE__CONSOLE_WINDOW_HPP_
 
 #include <QColor>
 #include <QFont>
@@ -43,8 +43,8 @@
 
 #include <string>
 
-#include "swri_console/node_click_handler.h"
-#include "swri_console/theme.h"
+#include "swri_console/node_click_handler.hpp"
+#include "swri_console/theme.hpp"
 #include "ui_console_window.h"  // NOLINT(build/include_subdir)
 
 namespace swri_console
@@ -162,4 +162,4 @@ private:
 };  // class ConsoleWindow
 }  // namespace swri_console
 
-#endif  // SWRI_CONSOLE__CONSOLE_WINDOW_H_
+#endif  // SWRI_CONSOLE__CONSOLE_WINDOW_HPP_

@@ -78,10 +78,10 @@
 
 #include <rcl_interfaces/msg/log.hpp>
 
-#include "swri_console/console_window.h"
-#include "swri_console/log_database.h"
-#include "swri_console/settings_keys.h"
-#include "swri_console/theme.h"
+#include "swri_console/console_window.hpp"
+#include "swri_console/log_database.hpp"
+#include "swri_console/settings_keys.hpp"
+#include "swri_console/theme.hpp"
 
 namespace
 {

@@ -27,7 +27,7 @@
 // *****************************************************************************
 
 
-#include "swri_console/rosout_log_loader.h"
+#include "swri_console/rosout_log_loader.hpp"
 
 #include <QChar>
 #include <QDateTime>

@@ -49,8 +49,8 @@
 #include <rcl_interfaces/msg/log.hpp>
 #include <rclcpp/rclcpp.hpp>
 
-#include "swri_console/log_database.h"
-#include "swri_console/ros_thread.h"
+#include "swri_console/log_database.hpp"
+#include "swri_console/ros_thread.hpp"
 
 namespace
 {
