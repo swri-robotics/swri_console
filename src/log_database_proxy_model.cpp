@@ -29,14 +29,12 @@
 
 #include "swri_console/log_database_proxy_model.h"
 
-#include <QApplication>
 #include <QByteArray>
 #include <QChar>
 #include <QColor>
 #include <QDateTime>
 #include <QIODevice>
 #include <QModelIndex>
-#include <QPalette>
 #include <QRegularExpressionMatch>
 #include <QSaveFile>
 #include <QSettings>
@@ -55,6 +53,7 @@
 
 #include "swri_console/log_database.h"
 #include "swri_console/settings_keys.h"
+#include "swri_console/theme.h"
 
 namespace
 {
@@ -94,14 +93,17 @@ LogDatabaseProxyModel::LogDatabaseProxyModel(LogDatabase * db)
   , use_regular_expressions_(false)
   , latest_log_index_(0)
   , earliest_log_index_(0)
-  , highlight_color_(QApplication::palette().color(QPalette::Highlight))
-  , debug_color_(QApplication::palette().color(QPalette::PlaceholderText))
-  , info_color_(QApplication::palette().color(QPalette::Text))
-  , warn_color_(QColor(255, 127, 0))
-  , error_color_(Qt::red)
-  , fatal_color_(Qt::magenta)
   , db_(db)
 {
+  const MessageColors colors = Theme::messageColors(Theme::isDark());
+  exclude_preview_color_ = colors.exclude_preview;
+  highlight_color_ = colors.highlight;
+  debug_color_ = colors.debug;
+  info_color_ = colors.info;
+  warn_color_ = colors.warn;
+  error_color_ = colors.error;
+  fatal_color_ = colors.fatal;
+
   QObject::connect(
     db_, SIGNAL(databaseCleared()),
     this, SLOT(handleDatabaseCleared()));
@@ -338,6 +340,12 @@ void LogDatabaseProxyModel::setHighlightColor(const QColor & highlight_color)
   repaintRows();
 }
 
+void LogDatabaseProxyModel::setExcludePreviewColor(const QColor & color)
+{
+  exclude_preview_color_ = color;
+  repaintRows();
+}
+
 bool LogDatabaseProxyModel::isHighlightValid() const
 {
   if (use_regular_expressions_ && !highlight_regexp_.is_valid) {
@@ -563,7 +571,7 @@ QVariant LogDatabaseProxyModel::data(
     return QVariant(QString(header) + item.text[line_idx.line_index]);
   } else if (role == Qt::BackgroundRole) {
     if (matchesExcludePreview(item)) {
-      return QVariant(QColor(255, 210, 130));
+      return QVariant(exclude_preview_color_);
     }
     if (matchesHighlight(item)) {
       return QVariant(highlight_color_);

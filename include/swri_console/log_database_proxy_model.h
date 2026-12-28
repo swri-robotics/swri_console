@@ -80,6 +80,7 @@ public:
   void setHighlightFilters(const QStringList & list);
   void setHighlightRegexpPattern(const QString & pattern);
   void setHighlightColor(const QColor & highlight_color);
+  void setExcludePreviewColor(const QColor & color);
   bool isHighlightValid() const;
   void setDebugColor(const QColor & debug_color);
   void setInfoColor(const QColor & info_color);
@@ -211,6 +212,7 @@ private:
   // rather than filtered out until the term is committed.
   QString exclude_preview_term_;
   RegexpFilter exclude_preview_regexp_;
+  QColor exclude_preview_color_;
 
   // Highlight filter: unlike include/exclude, matching rows are never
   // hidden -- they're just tinted highlight_color_ via Qt::BackgroundRole,

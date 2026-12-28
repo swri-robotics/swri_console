@@ -28,13 +28,18 @@
 
 
 #include <gtest/gtest.h>
+#include <QAction>
 #include <QApplication>
+#include <QColor>
 #include <QElapsedTimer>
 #include <QFont>
+#include <QFontDatabase>
 #include <QFontDialog>
+#include <QFontInfo>
 #include <QListView>
 #include <QObject>
 #include <QPointer>
+#include <QPushButton>
 #include <QSettings>
 #include <QStatusBar>
 #include <QString>
@@ -46,6 +51,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <vector>
@@ -55,10 +61,13 @@
 #include "swri_console/console_master.h"
 #include "swri_console/console_window.h"
 #include "swri_console/settings_keys.h"
+#include "swri_console/theme.h"
 
 namespace
 {
 using swri_console::ConsoleWindow;
+using swri_console::Theme;
+using swri_console::ThemeMode;
 
 /// Handles events until a condition is true.  Returns false if it takes too long.
 bool waitFor(const std::function<bool()> & condition)
@@ -210,6 +219,29 @@ TEST_F(ConsoleMasterTest, DeletesClosedWindows)
   EXPECT_TRUE(fourth.isNull());
 }
 
+TEST_F(ConsoleMasterTest, UsesTheDefaultFontsOfTheDesktop)
+{
+  const ConsoleWindow * window = openWindow();
+  ASSERT_NE(nullptr, window);
+  const QFont list_font = window->findChild<QListView *>(QString("messageList"))->font();
+  EXPECT_EQ(
+    list_font.toString().toStdString(),
+    window->findChild<QListView *>(QString("nodeList"))->font().toString().toStdString());
+  const QFont fixed_font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+  // Not every platform that runs the tests has one.
+  if (QFontInfo(fixed_font).fixedPitch()) {
+    EXPECT_EQ(fixed_font.family().toStdString(), list_font.family().toStdString());
+    EXPECT_EQ(fixed_font.pointSize(), list_font.pointSize());
+  }
+
+  for (const char * name : {"includeLabel", "includeText", "pushNext", "checkDebug", "menubar"}) {
+    const auto * widget = window->findChild<QWidget *>(QString(name));
+    ASSERT_NE(nullptr, widget) << name;
+    EXPECT_EQ(QApplication::font(widget).family(), widget->font().family()) << name;
+    EXPECT_EQ(QApplication::font(widget).pointSize(), widget->font().pointSize()) << name;
+  }
+}
+
 TEST_F(ConsoleMasterTest, OnlySavesTheFontWhenItIsAccepted)
 {
   const ConsoleWindow * first = openWindow();
@@ -235,6 +267,46 @@ TEST_F(ConsoleMasterTest, OnlySavesTheFontWhenItIsAccepted)
   selectFont(first, false);
   EXPECT_EQ(20, fontSize(first));
   EXPECT_EQ(20, savedFontSize());
+}
+
+TEST_F(ConsoleMasterTest, ChangesTheThemeOfEveryWindow)
+{
+  const auto is_checked = [](const ConsoleWindow * window, const char * name) {
+      const auto * action = window->findChild<QAction *>(QString(name));
+      return action != nullptr && action->isChecked();
+    };
+  const ConsoleWindow * first = openWindow();
+  const ConsoleWindow * second = openWindow();
+  ASSERT_NE(nullptr, first);
+  ASSERT_NE(nullptr, second);
+  EXPECT_TRUE(is_checked(first, "action_ThemeSystem"));
+
+  for (const bool dark : {true, false}) {
+    SCOPED_TRACE(dark);
+    const char * name = dark ? "action_ThemeDark" : "action_ThemeLight";
+    const char * other_name = dark ? "action_ThemeLight" : "action_ThemeDark";
+    first->findChild<QAction *>(QString(name))->trigger();
+    EXPECT_EQ(dark, Theme::isDark());
+    EXPECT_EQ(dark ? ThemeMode::Dark : ThemeMode::Light, Theme::savedMode());
+    for (const ConsoleWindow * window : {first, second}) {
+      EXPECT_TRUE(is_checked(window, name));
+      EXPECT_FALSE(is_checked(window, other_name));
+      // The button of a color shows it, and is updated too.
+      EXPECT_TRUE(
+        window->findChild<QPushButton *>(QString("errorColorWidget"))->styleSheet().contains(
+          Theme::messageColors(dark).error.name()));
+    }
+  }
+
+  // The theme is also used the next time.
+  Theme::saveMode(ThemeMode::Dark);
+  master_.reset();
+  int argc = 1;
+  char program[] = "test_console_master";
+  char * argv[] = {program, nullptr};
+  master_ = std::make_unique<swri_console::ConsoleMaster>(argc, argv);
+  EXPECT_TRUE(Theme::isDark());
+  EXPECT_TRUE(is_checked(openWindow(), "action_ThemeDark"));
 }
 
 int main(int argc, char ** argv)

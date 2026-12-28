@@ -1,0 +1,5 @@
+<RCC>
+  <qresource prefix="/">
+    <file>style/swri_console.qss</file>
+  </qresource>
+</RCC>

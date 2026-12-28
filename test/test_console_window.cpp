@@ -53,8 +53,8 @@
 #include <QModelIndex>
 #include <QModelIndexList>
 #include <QObject>
-#include <QPalette>
 #include <QPushButton>
+#include <QRect>
 #include <QScrollBar>
 #include <QSettings>
 #include <QString>
@@ -81,10 +81,12 @@
 #include "swri_console/console_window.h"
 #include "swri_console/log_database.h"
 #include "swri_console/settings_keys.h"
+#include "swri_console/theme.h"
 
 namespace
 {
 using rcl_interfaces::msg::Log;
+using swri_console::ThemeMode;
 
 class ConsoleWindowTest : public testing::Test
 {
@@ -235,6 +237,12 @@ protected:
     return scroll_bar->value() == scroll_bar->maximum();
   }
 
+  /// Returns the key that a color is saved with for the current theme.
+  static QString colorKey(const QString & key)
+  {
+    return swri_console::SettingsKeys::forTheme(key, swri_console::Theme::isDark());
+  }
+
   /// Clicks the button of a color, and accepts or cancels the dialog.
   void pickColor(const char * button, const QColor & color, bool accept)
   {
@@ -297,7 +305,7 @@ protected:
   /// Returns if a filter's label is red, because the filter isn't valid.
   bool isMarkedInvalid(const char * label)
   {
-    return find<QLabel>(label)->text().contains("red");
+    return find<QLabel>(label)->text().contains("<font color=");
   }
 
   /// Clicks a button of the search, and returns the text of the row that it finds.
@@ -837,29 +845,73 @@ TEST_F(ConsoleWindowTest, ShowsEveryMessageIfTheSavedFilterIsInvalid)
   EXPECT_EQ(3u, shownMessages().size());
 }
 
-TEST_F(ConsoleWindowTest, DoesNotSaveTheDefaultColors)
+TEST_F(ConsoleWindowTest, UsesTheDefaultColorsOfTheThemeWithoutSavingThem)
 {
-  const std::vector<QString> keys = {
-    swri_console::SettingsKeys::DEBUG_COLOR, swri_console::SettingsKeys::INFO_COLOR,
-    swri_console::SettingsKeys::WARN_COLOR, swri_console::SettingsKeys::ERROR_COLOR,
-    swri_console::SettingsKeys::FATAL_COLOR, swri_console::SettingsKeys::HIGHLIGHT_COLOR};
-  for (const QString & key : keys) {
-    EXPECT_FALSE(QSettings().contains(key)) << key.toStdString();
-  }
-
-  // The defaults are from the theme, so they change with it.
-  const QPalette original_palette = QApplication::palette();
-  for (const char * name : {"#102030", "#f0e0d0"}) {
-    QPalette palette = original_palette;
-    palette.setColor(QPalette::Text, QColor(name));
-    QApplication::setPalette(palette);
+  // Earlier versions always saved their default colors with keys like this one.
+  QSettings().setValue(QString("Colors/InfoColor"), QColor("#010203"));
+  addMessage("talker", "text");
+  find<QLineEdit>("highlightText")->setText("text");
+  for (const bool dark : {false, true}) {
+    SCOPED_TRACE(dark);
+    swri_console::Theme::apply(dark ? ThemeMode::Dark : ThemeMode::Light);
     openWindow();
-    addMessage("talker", "text");
     nodes_->selectAll();
     shownRows();
-    EXPECT_EQ(name, rowColor(0, Qt::ForegroundRole));
+    const swri_console::MessageColors colors = swri_console::Theme::messageColors(dark);
+    EXPECT_EQ(colors.info.name().toStdString(), rowColor(0, Qt::ForegroundRole));
+    EXPECT_EQ(colors.highlight.name().toStdString(), rowColor(0, Qt::BackgroundRole));
+    for (const QString & key : QSettings().allKeys()) {
+      EXPECT_FALSE(key.startsWith("Colors/Light/")) << key.toStdString();
+      EXPECT_FALSE(key.startsWith("Colors/Dark/")) << key.toStdString();
+    }
   }
-  QApplication::setPalette(original_palette);
+}
+
+TEST_F(ConsoleWindowTest, KeepsTheColorsOfEachThemeSeparate)
+{
+  addMenu();
+  shownRows();
+  swri_console::Theme::apply(ThemeMode::Light);
+  window_->updateTheme();
+  pickColor("infoColorWidget", QColor("#123456"), true);
+
+  // The list isn't loaded again when the theme changes.
+  selectRows({1});
+  swri_console::Theme::apply(ThemeMode::Dark);
+  window_->updateTheme();
+  EXPECT_EQ(1, messages_->selectionModel()->selectedIndexes().size());
+  EXPECT_EQ(
+    swri_console::Theme::messageColors(true).info.name().toStdString(),
+    rowColor(0, Qt::ForegroundRole));
+  pickColor("infoColorWidget", QColor("#fedcba"), true);
+
+  swri_console::Theme::apply(ThemeMode::Light);
+  window_->updateTheme();
+  EXPECT_EQ("#123456", rowColor(0, Qt::ForegroundRole));
+  swri_console::Theme::apply(ThemeMode::Dark);
+  openWindow();
+  nodes_->selectAll();
+  shownRows();
+  EXPECT_EQ("#fedcba", rowColor(0, Qt::ForegroundRole));
+}
+
+TEST_F(ConsoleWindowTest, ColorsTheExcludePreviewAndInvalidFiltersForTheTheme)
+{
+  addMenu();
+  auto * exclude = find<QLineEdit>("excludeText");
+  exclude->setFocus();
+  QTest::keyClicks(exclude, "spam");
+  find<QAction>("action_RegularExpressions")->setChecked(true);
+  find<QLineEdit>("highlightText")->setText("(");
+  shownRows();
+  for (const bool dark : {false, true}) {
+    SCOPED_TRACE(dark);
+    swri_console::Theme::apply(dark ? ThemeMode::Dark : ThemeMode::Light);
+    window_->updateTheme();
+    const swri_console::MessageColors colors = swri_console::Theme::messageColors(dark);
+    EXPECT_EQ(colors.exclude_preview.name().toStdString(), rowColor(0, Qt::BackgroundRole));
+    EXPECT_TRUE(find<QLabel>("highlightLabel")->text().contains(colors.error.name()));
+  }
 }
 
 TEST_F(ConsoleWindowTest, OnlySavesTheColorsThatThePickerAccepts)
@@ -870,11 +922,11 @@ TEST_F(ConsoleWindowTest, OnlySavesTheColorsThatThePickerAccepts)
   const std::string original = rowColor(0, Qt::ForegroundRole);
   pickColor("infoColorWidget", QColor("#123456"), false);
   EXPECT_EQ(original, rowColor(0, Qt::ForegroundRole));
-  EXPECT_FALSE(QSettings().contains(swri_console::SettingsKeys::INFO_COLOR));
+  EXPECT_FALSE(QSettings().contains(colorKey(swri_console::SettingsKeys::INFO_COLOR)));
 
   pickColor("infoColorWidget", QColor("#123456"), true);
   pickColor("highlightColorWidget", QColor("#abcdef"), true);
-  EXPECT_FALSE(QSettings().contains(swri_console::SettingsKeys::DEBUG_COLOR));
+  EXPECT_FALSE(QSettings().contains(colorKey(swri_console::SettingsKeys::DEBUG_COLOR)));
   find<QLineEdit>("highlightText")->setText("text");
   openWindow();
   nodes_->selectAll();
@@ -994,6 +1046,17 @@ TEST_F(ConsoleWindowTest, HasAShortcutWithOneKeyForEachAction)
     }
   }
   EXPECT_EQ(1u, shortcuts.count("Ctrl+D"));
+}
+
+TEST_F(ConsoleWindowTest, AlignsTheRowsOfTheFilters)
+{
+  const auto * previous = find<QPushButton>("pushPrev");
+  const auto * color = find<QPushButton>("highlightColorWidget");
+  EXPECT_EQ(previous->geometry().left(), color->geometry().left());
+  EXPECT_EQ(previous->geometry().right(), color->geometry().right());
+  for (const char * name : {"includeText", "excludeText"}) {
+    EXPECT_EQ(previous->geometry().right(), find<QLineEdit>(name)->geometry().right()) << name;
+  }
 }
 
 int main(int argc, char ** argv)

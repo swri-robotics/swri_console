@@ -91,7 +91,11 @@
               </widget>
              </item>
              <item>
-              <widget class="QPushButton" name="debugColorWidget"/>
+              <widget class="QPushButton" name="debugColorWidget">
+               <property name="swatch" stdset="0">
+                <bool>true</bool>
+               </property>
+              </widget>
              </item>
             </layout>
            </item>
@@ -114,7 +118,11 @@
               </widget>
              </item>
              <item>
-              <widget class="QPushButton" name="infoColorWidget"/>
+              <widget class="QPushButton" name="infoColorWidget">
+               <property name="swatch" stdset="0">
+                <bool>true</bool>
+               </property>
+              </widget>
              </item>
             </layout>
            </item>
@@ -137,7 +145,11 @@
               </widget>
              </item>
              <item>
-              <widget class="QPushButton" name="warnColorWidget"/>
+              <widget class="QPushButton" name="warnColorWidget">
+               <property name="swatch" stdset="0">
+                <bool>true</bool>
+               </property>
+              </widget>
              </item>
             </layout>
            </item>
@@ -160,7 +172,11 @@
               </widget>
              </item>
              <item>
-              <widget class="QPushButton" name="errorColorWidget"/>
+              <widget class="QPushButton" name="errorColorWidget">
+               <property name="swatch" stdset="0">
+                <bool>true</bool>
+               </property>
+              </widget>
              </item>
             </layout>
            </item>
@@ -183,7 +199,11 @@
               </widget>
              </item>
              <item>
-              <widget class="QPushButton" name="fatalColorWidget"/>
+              <widget class="QPushButton" name="fatalColorWidget">
+               <property name="swatch" stdset="0">
+                <bool>true</bool>
+               </property>
+              </widget>
              </item>
             </layout>
            </item>
@@ -232,7 +252,7 @@
             </property>
            </widget>
           </item>
-          <item row="1" column="2">
+          <item row="1" column="1" colspan="3">
            <widget class="QLineEdit" name="excludeText">
             <property name="toolTip">
              <string>Filter for messages that don't include substrings. Separate substrings with a semicolon.</string>
@@ -246,7 +266,7 @@
             </property>
            </widget>
           </item>
-          <item row="0" column="2">
+          <item row="0" column="1" colspan="3">
            <widget class="QLineEdit" name="includeText">
             <property name="toolTip">
              <string>Filter for messages that include substrings. Separate substrings with a semicolon.</string>
@@ -256,26 +276,22 @@
             </property>
            </widget>
           </item>
+          <item row="2" column="1">
+           <widget class="QLineEdit" name="searchText"/>
+          </item>
           <item row="2" column="2">
-           <layout class="QHBoxLayout" name="horizontalLayout_3">
-            <item>
-             <widget class="QLineEdit" name="searchText"/>
-            </item>
-            <item>
-             <widget class="QPushButton" name="pushNext">
-              <property name="text">
-               <string>Next</string>
-              </property>
-             </widget>
-            </item>
-            <item>
-             <widget class="QPushButton" name="pushPrev">
-              <property name="text">
-               <string>Previous</string>
-              </property>
-             </widget>
-            </item>
-           </layout>
+           <widget class="QPushButton" name="pushNext">
+            <property name="text">
+             <string>Next</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="3">
+           <widget class="QPushButton" name="pushPrev">
+            <property name="text">
+             <string>Previous</string>
+            </property>
+           </widget>
           </item>
           <item row="2" column="0">
            <widget class="QLabel" name="label">
@@ -291,7 +307,7 @@
             </property>
            </widget>
           </item>
-          <item row="3" column="2">
+          <item row="3" column="1" colspan="2">
            <widget class="QLineEdit" name="highlightText">
             <property name="toolTip">
              <string>Highlight messages that include substrings, without filtering them out. Separate substrings with a semicolon.</string>
@@ -300,6 +316,9 @@
           </item>
           <item row="3" column="3">
            <widget class="QPushButton" name="highlightColorWidget">
+            <property name="swatch" stdset="0">
+             <bool>true</bool>
+            </property>
             <property name="toolTip">
              <string>Highlight color</string>
             </property>
@@ -346,6 +365,14 @@
     <property name="title">
      <string>Options</string>
     </property>
+    <widget class="QMenu" name="menuTheme">
+     <property name="title">
+      <string>Theme</string>
+     </property>
+     <addaction name="action_ThemeSystem"/>
+     <addaction name="action_ThemeLight"/>
+     <addaction name="action_ThemeDark"/>
+    </widget>
     <addaction name="action_ShowTimestamps"/>
     <addaction name="action_Use_human_readable_time"/>
     <addaction name="action_AbsoluteTimestamps"/>
@@ -355,6 +382,7 @@
     <addaction name="action_ColorizeLogs"/>
     <addaction name="action_SelectFont"/>
     <addaction name="action_MessageFormat"/>
+    <addaction name="menuTheme"/>
    </widget>
    <addaction name="menu_File"/>
    <addaction name="menu_Edit"/>
@@ -448,6 +476,39 @@
   <action name="action_SelectFont">
    <property name="text">
     <string>Select Font...</string>
+   </property>
+  </action>
+  <action name="action_ThemeSystem">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>System</string>
+   </property>
+   <property name="toolTip">
+    <string>Follow the color scheme of the desktop</string>
+   </property>
+  </action>
+  <action name="action_ThemeLight">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Light</string>
+   </property>
+   <property name="toolTip">
+    <string>Use the light theme</string>
+   </property>
+  </action>
+  <action name="action_ThemeDark">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Dark</string>
+   </property>
+   <property name="toolTip">
+    <string>Use the dark theme</string>
    </property>
   </action>
   <action name="action_MessageFormat">

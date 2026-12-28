@@ -43,6 +43,7 @@
 #include "swri_console/log_database.h"
 #include "swri_console/ros_thread.h"
 #include "swri_console/rosout_log_loader.h"
+#include "swri_console/theme.h"
 
 namespace swri_console
 {
@@ -61,6 +62,8 @@ public Q_SLOTS:
   void createNewWindow();
   void fontSelectionChanged(const QFont & font);
   void selectFont();
+  /// Changes the theme of the application, and saves it.
+  void selectTheme(ThemeMode mode);
   /// Shows in every window if we're connected to ROS.
   void setConnected(bool connected);
 
@@ -68,6 +71,8 @@ Q_SIGNALS:
   void fontChanged(const QFont & font);
 
 private:
+  void applyTheme(ThemeMode mode);
+
   BagReader bag_reader_;
   RosoutLogLoader log_reader_;
 

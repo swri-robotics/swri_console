@@ -1,0 +1,158 @@
+/*
+ * The style sheet of swri_console, based on the one of mapviz.
+ *
+ * Names wrapped in at-signs are replaced at runtime with colors derived from the
+ * active palette (see Theme::styleSheet in theme.cpp), so this one sheet serves
+ * both the light and the dark theme.
+ *
+ * Line edits, check boxes, and menus are left to the Fusion style, which draws
+ * them from the palette.
+ */
+
+/* ---- Main window -------------------------------------------------------- */
+
+QMenuBar {
+  background: @window@;
+  border-bottom: 1px solid @border@;
+  padding: 2px 4px;
+}
+
+QMenuBar::item {
+  background: transparent;
+  border-radius: 4px;
+  padding: 4px 10px;
+}
+
+QMenuBar::item:selected {
+  background: @hover@;
+}
+
+QMenuBar::item:pressed {
+  background: @pressed@;
+}
+
+QStatusBar {
+  background: @window@;
+  border-top: 1px solid @border@;
+}
+
+QStatusBar::item {
+  border: none;
+}
+
+QSplitter::handle {
+  background: @window@;
+}
+
+QSplitter::handle:hover {
+  background: @accent@;
+}
+
+QToolTip {
+  background: @tooltip@;
+  color: @tooltip_text@;
+  border: 1px solid @border@;
+  padding: 3px 6px;
+}
+
+/* ---- Lists of nodes and messages ---------------------------------------- */
+
+#nodeList,
+#messageList {
+  background: @list@;
+  alternate-background-color: @list_alternate@;
+  border: 1px solid @border@;
+  border-radius: 4px;
+}
+
+#nodeList:focus,
+#messageList:focus {
+  border-color: @accent@;
+}
+
+/* ---- Buttons ------------------------------------------------------------ */
+
+QPushButton {
+  background: @button@;
+  border: 1px solid @border@;
+  border-radius: 4px;
+  padding: 4px 10px;
+}
+
+QPushButton:hover {
+  background: @button_hover@;
+  border-color: @border_strong@;
+}
+
+QPushButton:pressed,
+QPushButton:checked {
+  background: @button_pressed@;
+}
+
+QPushButton:focus,
+QPushButton:default {
+  border-color: @accent@;
+}
+
+QPushButton:disabled {
+  background: @window@;
+  border-color: @border@;
+}
+
+/* The buttons that show a color.  ConsoleWindow sets their background. */
+QPushButton[swatch="true"] {
+  border: 1px solid @border_strong@;
+  min-width: 36px;
+  min-height: 16px;
+  padding: 0px;
+}
+
+QPushButton[swatch="true"]:hover,
+QPushButton[swatch="true"]:focus {
+  border-color: @accent@;
+}
+
+/* ---- Scroll bars -------------------------------------------------------- */
+
+QScrollBar:vertical {
+  background: transparent;
+  width: 12px;
+  margin: 0px;
+}
+
+QScrollBar:horizontal {
+  background: transparent;
+  height: 12px;
+  margin: 0px;
+}
+
+QScrollBar::handle {
+  background: @scroll@;
+  border-radius: 4px;
+}
+
+QScrollBar::handle:vertical {
+  min-height: 28px;
+  margin: 2px;
+}
+
+QScrollBar::handle:horizontal {
+  min-width: 28px;
+  margin: 2px;
+}
+
+QScrollBar::handle:hover,
+QScrollBar::handle:pressed {
+  background: @scroll_hover@;
+}
+
+QScrollBar::add-line,
+QScrollBar::sub-line {
+  width: 0px;
+  height: 0px;
+}
+
+QScrollBar::add-page,
+QScrollBar::sub-page {
+  background: none;
+}

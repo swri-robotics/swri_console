@@ -58,6 +58,7 @@ public:
   static const QString SHOW_FATAL;
   static const QString FOLLOW_NEWEST;
   static const QString FONT;
+  // Use forTheme() with these colors and HIGHLIGHT_COLOR.
   static const QString DEBUG_COLOR;
   static const QString INFO_COLOR;
   static const QString WARN_COLOR;
@@ -69,6 +70,11 @@ public:
   static const QString HIGHLIGHT_FILTER;
   static const QString HIGHLIGHT_COLOR;
   static const QString NODE_COLORS;
+  static const QString THEME;
+
+  /// Returns the key of a color that is saved separately for the light and the dark theme.
+  /// Earlier versions saved their default colors with other keys, which aren't used anymore.
+  static QString forTheme(const QString & key, bool dark);
 };
 }  // namespace swri_console
 
