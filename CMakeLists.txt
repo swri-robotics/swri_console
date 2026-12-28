@@ -133,12 +133,14 @@ if(BUILD_TESTING)
 
   find_package(ament_cmake_gtest REQUIRED)
 
+  find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Test)
+
   # Each test has its own main(), because it has to create a QApplication.
   function(swri_console_add_test name)
     # The tests don't need a display.
     ament_add_gtest(${name} test/${name}.cpp ENV QT_QPA_PLATFORM=offscreen)
     if(TARGET ${name})
-      target_link_libraries(${name} ${PROJECT_NAME}_core)
+      target_link_libraries(${name} ${PROJECT_NAME}_core Qt${QT_VERSION_MAJOR}::Test)
     endif()
   endfunction()
 

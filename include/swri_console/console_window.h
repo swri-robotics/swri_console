@@ -84,7 +84,12 @@ public Q_SLOTS:
   void userScrolled(int);
 
   void includeFilterUpdated(const QString &);
-  void excludeTextEdited();
+  /// Saves the text of the exclude field, and shows a preview of it if the user is typing.
+  void excludeTextChanged(const QString &);
+  /// Hides the messages that match the term that the user was typing.
+  void commitExcludeFilter();
+  /// Applies the exclude field.  The term that the user is typing is only a preview.
+  void updateExcludeFilter();
   void highlightFilterUpdated(const QString &);
   void searchIndex();  // VM 4/13/2017
   void updateIncludeLabel();
@@ -104,6 +109,9 @@ public Q_SLOTS:
   void clearNodeColor(const std::string & node);
   void prevIndex();
   void nextIndex();
+
+protected:
+  bool eventFilter(QObject * object, QEvent * event) override;
 
 private:
   enum function {NEXT, PREV, SEARCH};
@@ -131,6 +139,9 @@ private:
   LogDatabaseProxyModel * db_proxy_;
   NodeListModel * node_list_model_;
   NodeClickHandler * node_click_handler_;
+
+  /// If the user changed the exclude field, and hasn't pressed Enter or left it since.
+  bool editing_exclude_filter_ = false;
 };  // class ConsoleWindow
 }  // namespace swri_console
 

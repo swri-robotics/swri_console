@@ -39,7 +39,9 @@
 #include <QColorDialog>
 #include <QDateTime>
 #include <QDir>
+#include <QEvent>
 #include <QFileDialog>
+#include <QFocusEvent>
 #include <QInputDialog>
 #include <QItemSelectionModel>
 #include <QLabel>
@@ -259,17 +261,20 @@ ConsoleWindow::ConsoleWindow(LogDatabase * db)
     this, SLOT(includeFilterUpdated(const QString&)));
 
   QObject::connect(
-    ui.excludeText, SIGNAL(textChanged(const QString&)),
-    this, SLOT(excludeTextEdited()));
+    ui.excludeText, &QLineEdit::textChanged,
+    this, &ConsoleWindow::excludeTextChanged);
   QObject::connect(
     ui.excludeText, &QLineEdit::cursorPositionChanged,
-    this, &ConsoleWindow::excludeTextEdited);
+    this, &ConsoleWindow::updateExcludeFilter);
   QObject::connect(
-    ui.excludeText, SIGNAL(editingFinished()),
-    this, SLOT(excludeTextEdited()));
+    ui.excludeText, &QLineEdit::returnPressed,
+    this, &ConsoleWindow::commitExcludeFilter);
+  // This calls commitExcludeFilter() when the field loses the focus.  With Qt 6,
+  // editingFinished() isn't emitted then if Enter was pressed before.
+  ui.excludeText->installEventFilter(this);
   QObject::connect(
     ui.action_RegularExpressions, SIGNAL(toggled(bool)),
-    this, SLOT(excludeTextEdited()));
+    this, SLOT(updateExcludeFilter()));
 
   QObject::connect(
     ui.highlightText, SIGNAL(textChanged(const QString&)),
@@ -512,17 +517,43 @@ void ConsoleWindow::highlightFilterUpdated(const QString & text)
   updateHighlightLabel();
 }
 
-void ConsoleWindow::excludeTextEdited()
+bool ConsoleWindow::eventFilter(QObject * object, QEvent * event)
+{
+  // The field also loses the focus while its context menu is open.
+  if (object == ui.excludeText && event->type() == QEvent::FocusOut &&
+    static_cast<QFocusEvent *>(event)->reason() != Qt::PopupFocusReason)
+  {
+    commitExcludeFilter();
+  }
+  return QMainWindow::eventFilter(object, event);
+}
+
+void ConsoleWindow::excludeTextChanged(const QString & text)
+{
+  editing_exclude_filter_ = ui.excludeText->hasFocus();
+  QSettings settings;
+  settings.setValue(SettingsKeys::EXCLUDE_FILTER, text);
+  updateExcludeFilter();
+}
+
+void ConsoleWindow::commitExcludeFilter()
+{
+  if (editing_exclude_filter_) {
+    editing_exclude_filter_ = false;
+    updateExcludeFilter();
+  }
+}
+
+void ConsoleWindow::updateExcludeFilter()
 {
   QString text = ui.excludeText->text();
-  bool editing = ui.excludeText->hasFocus();
 
   if (ui.action_RegularExpressions->isChecked()) {
     // There's no natural way to split a single regexp into "committed" and
     // "in progress" pieces, so treat the whole pattern as a preview while
-    // the field has focus, and only commit it as an active filter once the
-    // user moves on (matches the plain-string behavior below).
-    if (editing) {
+    // the user is typing, and only commit it as an active filter once they
+    // press Enter or move on (matches the plain-string behavior below).
+    if (editing_exclude_filter_) {
       db_proxy_->setExcludePreviewFilter(text);
     } else {
       db_proxy_->setExcludeRegexpPattern(text);
@@ -532,7 +563,7 @@ void ConsoleWindow::excludeTextEdited()
     QString pending;
     QString committedText = text;
 
-    if (editing) {
+    if (editing_exclude_filter_) {
       int cursor = ui.excludeText->cursorPosition();
 
       // QString::lastIndexOf(ch, -1) means "search from the end", so guard
@@ -668,14 +699,19 @@ void ConsoleWindow::selectMessageFormat()
     tr("Message Format"),
     tr(
       "Format string. Supported tokens: {severity} {name} {function_name}\n"
-      "{file_name} {line_number} {time} {message}\n"
+      "{file_name} {line_number} {time} {time_as_nanoseconds}\n"
+      "{date_time_with_ms} {message}\n"
+      "Use \\n for a new line and \\t for a tab.\n"
       "Leave blank to use the Show Timestamps/logger name/function name\n"
       "options instead."),
     QLineEdit::Normal,
     db_proxy_->outputFormat(),
     &ok);
 
-  if (ok) {
+  // The current format could be from the environment, so only save it if it was changed.
+  if (ok && format != db_proxy_->outputFormat()) {
+    QSettings settings;
+    settings.setValue(SettingsKeys::OUTPUT_FORMAT, format);
     db_proxy_->setOutputFormat(format);
   }
 }
@@ -809,6 +845,8 @@ void ConsoleWindow::loadSettings()
   loadBooleanSetting(SettingsKeys::DISPLAY_TIMESTAMPS, ui.action_ShowTimestamps);
   loadBooleanSetting(SettingsKeys::ABSOLUTE_TIMESTAMPS, ui.action_AbsoluteTimestamps);
   loadBooleanSetting(SettingsKeys::HUMAN_READABLE_TIME, ui.action_Use_human_readable_time);
+  loadBooleanSetting(SettingsKeys::DISPLAY_LOGGER, ui.action_ShowLoggerName);
+  loadBooleanSetting(SettingsKeys::DISPLAY_FUNCTION, ui.action_ShowFunctionName);
   loadBooleanSetting(SettingsKeys::USE_REGEXPS, ui.action_RegularExpressions);
   loadBooleanSetting(SettingsKeys::COLORIZE_LOGS, ui.action_ColorizeLogs);
   loadBooleanSetting(SettingsKeys::FOLLOW_NEWEST, ui.checkFollowNewest);
@@ -845,7 +883,8 @@ void ConsoleWindow::loadSettings()
   }
 
   // RCUTILS_CONSOLE_OUTPUT_FORMAT, if set, takes priority every launch (it's
-  // meant to reflect the current shell environment, not a one-time default).
+  // meant to reflect the current shell environment, not a one-time default),
+  // so it isn't saved.
   // Otherwise fall back to whatever custom format the user last saved via
   // the Message Format dialog, or the legacy fixed layout if neither is set.
   QString envOutputFormat = QString::fromLocal8Bit(qgetenv("RCUTILS_CONSOLE_OUTPUT_FORMAT"));
