@@ -96,7 +96,6 @@ protected:
     storage_options.uri = path.toStdString();
     storage_options.storage_id = format.storage;
     rosbag2_transport::RecordOptions record_options;
-    record_options.rmw_serialization_format = "cdr";
     if (!format.compression_mode.empty()) {
       record_options.compression_mode = format.compression_mode;
       record_options.compression_format = "zstd";
