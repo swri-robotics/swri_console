@@ -45,6 +45,7 @@
 #include <QVariant>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -911,7 +912,8 @@ void LogDatabaseProxyModel::formatTimestamp(
       snprintf(buf, size, "%f", stamp.seconds());
     }
   } else {
-    rclcpp::Duration t = stamp - db_->minTime();
+    // Messages without a real time can be before the first one.
+    rclcpp::Duration t = std::max(stamp, db_->minTime()) - db_->minTime();
 
     int32_t secs = t.seconds();
     int hours = secs / 60 / 60;
