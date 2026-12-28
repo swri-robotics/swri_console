@@ -299,6 +299,8 @@ ConsoleWindow::ConsoleWindow(LogDatabase * db)
 
 ConsoleWindow::~ConsoleWindow()
 {
+  delete node_click_handler_;
+  delete node_list_model_;
   delete db_proxy_;
 }
 
@@ -357,10 +359,6 @@ void ConsoleWindow::nodeSelectionChanged()
   }
 
   db_proxy_->setNodeFilter(nodes);
-
-  for (int i = 0; i < node_names.size(); i++) {
-    node_names[i] = node_names[i].split("/", Qt::SkipEmptyParts).last();
-  }
 
   setWindowTitle(QString("SWRI Console (") + node_names.join(", ") + ")");
 }
