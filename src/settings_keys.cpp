@@ -27,7 +27,7 @@
 // *****************************************************************************
 
 
-#include "swri_console/settings_keys.h"
+#include "swri_console/settings_keys.hpp"
 
 namespace swri_console
 {

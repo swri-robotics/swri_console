@@ -59,9 +59,9 @@
 #include <rcl_interfaces/msg/log.hpp>
 #include <rclcpp/rclcpp.hpp>
 
-#include "swri_console/log_database.h"
-#include "swri_console/log_database_proxy_model.h"
-#include "swri_console/node_list_model.h"
+#include "swri_console/log_database.hpp"
+#include "swri_console/log_database_proxy_model.hpp"
+#include "swri_console/node_list_model.hpp"
 
 namespace
 {

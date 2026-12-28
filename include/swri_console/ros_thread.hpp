@@ -27,8 +27,8 @@
 // *****************************************************************************
 
 
-#ifndef SWRI_CONSOLE__ROS_THREAD_H_
-#define SWRI_CONSOLE__ROS_THREAD_H_
+#ifndef SWRI_CONSOLE__ROS_THREAD_HPP_
+#define SWRI_CONSOLE__ROS_THREAD_HPP_
 
 #include <QObject>
 #include <QThread>
@@ -113,4 +113,4 @@ private:
 };
 }  // namespace swri_console
 
-#endif  // SWRI_CONSOLE__ROS_THREAD_H_
+#endif  // SWRI_CONSOLE__ROS_THREAD_HPP_

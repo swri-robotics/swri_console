@@ -27,7 +27,7 @@
 // *****************************************************************************
 
 
-#include "swri_console/node_click_handler.h"
+#include "swri_console/node_click_handler.hpp"
 
 #include <QAbstractItemModel>
 #include <QEvent>
@@ -46,7 +46,7 @@
 
 #include <rclcpp/rclcpp.hpp>
 
-#include "swri_console/node_list_model.h"
+#include "swri_console/node_list_model.hpp"
 
 #ifdef SWRI_CONSOLE_HAS_LOGGER_SERVICES
 #include <rcl_interfaces/msg/logger_level.hpp>

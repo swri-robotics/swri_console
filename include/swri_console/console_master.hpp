@@ -27,55 +27,69 @@
 // *****************************************************************************
 
 
-#ifndef SWRI_CONSOLE__SETTINGS_KEYS_H_
-#define SWRI_CONSOLE__SETTINGS_KEYS_H_
+#ifndef SWRI_CONSOLE__CONSOLE_MASTER_HPP_
+#define SWRI_CONSOLE__CONSOLE_MASTER_HPP_
 
-#include <QString>
+#include <QFont>
+#include <QList>
+#include <QObject>
+
+#include <optional>
+#include <vector>
+
+#include <rcl_interfaces/msg/log.hpp>
+
+#include "swri_console/bag_reader.hpp"
+#include "swri_console/log_database.hpp"
+#include "swri_console/ros_thread.hpp"
+#include "swri_console/rosout_log_loader.hpp"
+#include "swri_console/theme.hpp"
 
 namespace swri_console
 {
-/**
-   * This is simply a convenient place for storing all of the keys used for
-   * saving settings files.  Always referring to the consts here means we don't
-   * have to worry about problems due to typos, and changing a setting name
-   * in the future will be easy.
-   */
-class SettingsKeys
-{
-public:
-  static const QString DISPLAY_TIMESTAMPS;
-  static const QString ABSOLUTE_TIMESTAMPS;
-  static const QString HUMAN_READABLE_TIME;
-  static const QString DISPLAY_LOGGER;
-  static const QString DISPLAY_FUNCTION;
-  static const QString USE_REGEXPS;
-  static const QString INCLUDE_FILTER;
-  static const QString EXCLUDE_FILTER;
-  static const QString SHOW_DEBUG;
-  static const QString SHOW_INFO;
-  static const QString SHOW_WARN;
-  static const QString SHOW_ERROR;
-  static const QString SHOW_FATAL;
-  static const QString FOLLOW_NEWEST;
-  static const QString FONT;
-  // Use forTheme() with these colors and HIGHLIGHT_COLOR.
-  static const QString DEBUG_COLOR;
-  static const QString INFO_COLOR;
-  static const QString WARN_COLOR;
-  static const QString ERROR_COLOR;
-  static const QString FATAL_COLOR;
-  static const QString COLORIZE_LOGS;
-  static const QString ALTERNATE_LOG_ROW_COLORS;
-  static const QString OUTPUT_FORMAT;
-  static const QString HIGHLIGHT_FILTER;
-  static const QString HIGHLIGHT_COLOR;
-  static const QString NODE_COLORS;
-  static const QString THEME;
+typedef std::vector<rcl_interfaces::msg::Log::SharedPtr> MessageList;
 
-  /// Returns the key of a color that is saved separately for the light and the dark theme.
-  /// Earlier versions saved their default colors with other keys, which aren't used anymore.
-  static QString forTheme(const QString & key, bool dark);
-};
+class ConsoleWindow;
+class ConsoleMaster : public QObject
+{
+  Q_OBJECT;
+
+public:
+  ConsoleMaster(int argc, char ** argv);
+  ~ConsoleMaster() override;
+
+public Q_SLOTS:
+  void createNewWindow();
+  void fontSelectionChanged(const QFont & font);
+  void selectFont();
+  /// Changes the theme of the application, and saves it.
+  void selectTheme(ThemeMode mode);
+  /// Shows in every window if we're connected to ROS.
+  void setConnected(bool connected);
+
+Q_SIGNALS:
+  void fontChanged(const QFont & font);
+
+private:
+  void applyTheme(ThemeMode mode);
+
+  BagReader bag_reader_;
+  RosoutLogLoader log_reader_;
+
+  // All ROS operations are done on a separate thread to ensure they do not
+  // cause the GUI thread to block.
+  RosThread ros_thread_;
+
+  /// Not set until the ROS thread has connected.
+  std::optional<bool> connected_;
+
+  /// The open windows.  They're deleted when they're closed.
+  QList<ConsoleWindow *> windows_;
+
+  LogDatabase db_;
+
+  QFont window_font_;
+};  // class ConsoleMaster
 }  // namespace swri_console
 
-#endif  // SWRI_CONSOLE__SETTINGS_KEYS_H_
+#endif  // SWRI_CONSOLE__CONSOLE_MASTER_HPP_

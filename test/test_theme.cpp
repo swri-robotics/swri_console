@@ -44,7 +44,7 @@
 #include <string>
 #include <utility>
 
-#include "swri_console/theme.h"
+#include "swri_console/theme.hpp"
 
 namespace
 {

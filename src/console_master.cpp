@@ -27,7 +27,7 @@
 // *****************************************************************************
 
 
-#include "swri_console/console_master.h"
+#include "swri_console/console_master.hpp"
 
 #include <QDebug>
 #include <QDialog>
@@ -43,9 +43,9 @@
 #include <QtGlobal>
 #include <QVariant>
 
-#include "swri_console/console_window.h"
-#include "swri_console/settings_keys.h"
-#include "swri_console/theme.h"
+#include "swri_console/console_window.hpp"
+#include "swri_console/settings_keys.hpp"
+#include "swri_console/theme.hpp"
 
 namespace swri_console
 {

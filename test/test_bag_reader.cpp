@@ -59,7 +59,7 @@
 #include <rosbag2_transport/reader_writer_factory.hpp>
 #include <rosbag2_transport/record_options.hpp>
 
-#include "swri_console/bag_reader.h"
+#include "swri_console/bag_reader.hpp"
 
 namespace
 {

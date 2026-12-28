@@ -27,7 +27,7 @@
 // *****************************************************************************
 
 
-#include "swri_console/console_window.h"
+#include "swri_console/console_window.hpp"
 
 #include <QAbstractItemModel>
 #include <QAction>
@@ -74,11 +74,11 @@
 #include <set>
 #include <utility>
 
-#include "swri_console/log_database.h"
-#include "swri_console/log_database_proxy_model.h"
-#include "swri_console/node_list_model.h"
-#include "swri_console/settings_keys.h"
-#include "swri_console/theme.h"
+#include "swri_console/log_database.hpp"
+#include "swri_console/log_database_proxy_model.hpp"
+#include "swri_console/node_list_model.hpp"
+#include "swri_console/settings_keys.hpp"
+#include "swri_console/theme.hpp"
 
 namespace log_level_mask
 {

@@ -27,69 +27,89 @@
 // *****************************************************************************
 
 
-#ifndef SWRI_CONSOLE__CONSOLE_MASTER_H_
-#define SWRI_CONSOLE__CONSOLE_MASTER_H_
+#ifndef SWRI_CONSOLE__LOG_DATABASE_HPP_
+#define SWRI_CONSOLE__LOG_DATABASE_HPP_
 
-#include <QFont>
 #include <QList>
 #include <QObject>
+#include <QString>
+#include <QStringList>
 
-#include <optional>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <map>
+#include <string>
 #include <vector>
 
 #include <rcl_interfaces/msg/log.hpp>
-
-#include "swri_console/bag_reader.h"
-#include "swri_console/log_database.h"
-#include "swri_console/ros_thread.h"
-#include "swri_console/rosout_log_loader.h"
-#include "swri_console/theme.h"
+#include <rclcpp/rclcpp.hpp>
 
 namespace swri_console
 {
-typedef std::vector<rcl_interfaces::msg::Log::SharedPtr> MessageList;
-
-class ConsoleWindow;
-class ConsoleMaster : public QObject
+struct LogEntry
 {
-  Q_OBJECT;
+  rclcpp::Time stamp;
+  uint8_t level_mask;
+  std::string node;
+  std::string file;
+  std::string function;
+  uint32_t line;
+  QStringList text;
 
-public:
-  ConsoleMaster(int argc, char ** argv);
-  ~ConsoleMaster() override;
+  void setLogLvl(uint8_t ros_log_lvl)
+  {
+    level = ros_log_lvl;
+    switch (ros_log_lvl) {
+      case rcl_interfaces::msg::Log::DEBUG: level_mask = 0x01; break;
+      case rcl_interfaces::msg::Log::INFO: level_mask = 0x02; break;
+      case rcl_interfaces::msg::Log::WARN: level_mask = 0x04; break;
+      case rcl_interfaces::msg::Log::ERROR: level_mask = 0x08; break;
+      case rcl_interfaces::msg::Log::FATAL: level_mask = 0x10; break;
+      default: level_mask = 0x01; break;
+    }
+  }
 
-public Q_SLOTS:
-  void createNewWindow();
-  void fontSelectionChanged(const QFont & font);
-  void selectFont();
-  /// Changes the theme of the application, and saves it.
-  void selectTheme(ThemeMode mode);
-  /// Shows in every window if we're connected to ROS.
-  void setConnected(bool connected);
-
-Q_SIGNALS:
-  void fontChanged(const QFont & font);
+  uint8_t getLogLvl(void) const {return level;}
 
 private:
-  void applyTheme(ThemeMode mode);
+  uint8_t level;
+};
 
-  BagReader bag_reader_;
-  RosoutLogLoader log_reader_;
+class LogDatabase : public QObject
+{
+  Q_OBJECT
 
-  // All ROS operations are done on a separate thread to ensure they do not
-  // cause the GUI thread to block.
-  RosThread ros_thread_;
+public:
+  LogDatabase();
+  ~LogDatabase() override = default;
 
-  /// Not set until the ROS thread has connected.
-  std::optional<bool> connected_;
+  void clear();
+  const std::deque<LogEntry> & log() {return log_;}
+  /**
+   * Returns the time of the earliest message, ignoring the ones with a time of 0.
+   */
+  const rclcpp::Time & minTime() const {return min_time_;}
 
-  /// The open windows.  They're deleted when they're closed.
-  QList<ConsoleWindow *> windows_;
+  const std::map<std::string, size_t> & messageCounts() const {return msg_counts_;}
 
-  LogDatabase db_;
+Q_SIGNALS:
+  void databaseCleared();
+  void messagesAdded();
+  void minTimeUpdated();
 
-  QFont window_font_;
-};  // class ConsoleMaster
+public Q_SLOTS:
+  void queueMessage(const rcl_interfaces::msg::Log::ConstSharedPtr msg);
+  void queueMessages(const std::vector<rcl_interfaces::msg::Log::ConstSharedPtr> & msgs);
+  void processQueue();
+
+private:
+  std::map<std::string, size_t> msg_counts_;
+  std::deque<LogEntry> log_;
+  std::deque<LogEntry> new_msgs_;
+
+  rclcpp::Time min_time_;
+};  // class LogDatabase
 }  // namespace swri_console
 
-#endif  // SWRI_CONSOLE__CONSOLE_MASTER_H_
+#endif  // SWRI_CONSOLE__LOG_DATABASE_HPP_

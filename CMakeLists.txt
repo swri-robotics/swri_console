@@ -50,16 +50,16 @@ set(UI_FILES
   ui/console_window.ui
 )
 set(HEADER_FILES
-  include/swri_console/bag_reader.h
-  include/swri_console/console_master.h
-  include/swri_console/console_window.h
-  include/swri_console/log_database.h
-  include/swri_console/log_database_proxy_model.h
-  include/swri_console/node_click_handler.h
-  include/swri_console/node_list_model.h
-  include/swri_console/rosout_log_loader.h
-  include/swri_console/ros_thread.h
-  include/swri_console/unix_signal_handler.h
+  include/swri_console/bag_reader.hpp
+  include/swri_console/console_master.hpp
+  include/swri_console/console_window.hpp
+  include/swri_console/log_database.hpp
+  include/swri_console/log_database_proxy_model.hpp
+  include/swri_console/node_click_handler.hpp
+  include/swri_console/node_list_model.hpp
+  include/swri_console/rosout_log_loader.hpp
+  include/swri_console/ros_thread.hpp
+  include/swri_console/unix_signal_handler.hpp
 )
 
 set(SRC_FILES
@@ -122,9 +122,6 @@ ament_export_dependencies(
   rmw)
 
 if(BUILD_TESTING)
-  # Parse .h headers as C++ rather than C.
-  set(ament_cmake_cppcheck_LANGUAGE "c++")
-  set(ament_cmake_uncrustify_ADDITIONAL_ARGS LANGUAGE CPP)
   # This package is also the root of its repository.  ament_copyright checks for
   # a CONTRIBUTING.md there, so only check the directories with source files.
   list(APPEND AMENT_LINT_AUTO_EXCLUDE ament_cmake_copyright)

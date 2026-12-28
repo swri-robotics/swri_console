@@ -27,49 +27,55 @@
 // *****************************************************************************
 
 
-#ifndef SWRI_CONSOLE__ROSOUT_LOG_LOADER_H_
-#define SWRI_CONSOLE__ROSOUT_LOG_LOADER_H_
+#ifndef SWRI_CONSOLE__SETTINGS_KEYS_HPP_
+#define SWRI_CONSOLE__SETTINGS_KEYS_HPP_
 
-#include <QObject>
 #include <QString>
-
-#include <rcl_interfaces/msg/log.hpp>
 
 namespace swri_console
 {
-class RosoutLogLoader : public QObject
+/**
+   * This is simply a convenient place for storing all of the keys used for
+   * saving settings files.  Always referring to the consts here means we don't
+   * have to worry about problems due to typos, and changing a setting name
+   * in the future will be easy.
+   */
+class SettingsKeys
 {
-  Q_OBJECT
-
 public:
-  /**
-   * Reads a log file that was written by a ROS 2 node or by ros2 launch.
-   *
-   * Lines without a header are part of the message before them.
-   */
-  void loadRosLog(const QString & filename);
+  static const QString DISPLAY_TIMESTAMPS;
+  static const QString ABSOLUTE_TIMESTAMPS;
+  static const QString HUMAN_READABLE_TIME;
+  static const QString DISPLAY_LOGGER;
+  static const QString DISPLAY_FUNCTION;
+  static const QString USE_REGEXPS;
+  static const QString INCLUDE_FILTER;
+  static const QString EXCLUDE_FILTER;
+  static const QString SHOW_DEBUG;
+  static const QString SHOW_INFO;
+  static const QString SHOW_WARN;
+  static const QString SHOW_ERROR;
+  static const QString SHOW_FATAL;
+  static const QString FOLLOW_NEWEST;
+  static const QString FONT;
+  // Use forTheme() with these colors and HIGHLIGHT_COLOR.
+  static const QString DEBUG_COLOR;
+  static const QString INFO_COLOR;
+  static const QString WARN_COLOR;
+  static const QString ERROR_COLOR;
+  static const QString FATAL_COLOR;
+  static const QString COLORIZE_LOGS;
+  static const QString ALTERNATE_LOG_ROW_COLORS;
+  static const QString OUTPUT_FORMAT;
+  static const QString HIGHLIGHT_FILTER;
+  static const QString HIGHLIGHT_COLOR;
+  static const QString NODE_COLORS;
+  static const QString THEME;
 
-  /**
-   * Reads every log file in a directory, but not in its subdirectories.
-   */
-  void loadRosLogDirectory(const QString & logdirectory_name);
-
-public Q_SLOTS:
-  void promptForLogFile();
-  void promptForLogDirectory();
-
-Q_SIGNALS:
-  /**
-   * Emitted every time a log message is received.  This will likely be emitted several times
-   * per log file; finishedReading will be emitted when we're done.
-   */
-  void logReceived(const rcl_interfaces::msg::Log::ConstSharedPtr msg);
-
-  /**
-   * Emitted after we're completely done reading the log file.
-   */
-  void finishedReading();
+  /// Returns the key of a color that is saved separately for the light and the dark theme.
+  /// Earlier versions saved their default colors with other keys, which aren't used anymore.
+  static QString forTheme(const QString & key, bool dark);
 };
 }  // namespace swri_console
 
-#endif  // SWRI_CONSOLE__ROSOUT_LOG_LOADER_H_
+#endif  // SWRI_CONSOLE__SETTINGS_KEYS_HPP_

@@ -39,8 +39,8 @@
 #include <QStringList>
 #include <QtGlobal>
 
-#include "swri_console/console_master.h"
-#include "swri_console/unix_signal_handler.h"
+#include "swri_console/console_master.hpp"
+#include "swri_console/unix_signal_handler.hpp"
 
 void loadFonts()
 {
