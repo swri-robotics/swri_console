@@ -112,7 +112,13 @@ public:
 
   void reset();
 
-  void saveToFile(const QString & filename) const;
+  /**
+   * Saves the messages that are shown to a text file.  If this fails, a file that already
+   * exists isn't changed.
+   *
+   * @return What went wrong, or an empty string if the messages were saved.
+   */
+  QString saveToFile(const QString & filename) const;
 
 Q_SIGNALS:
   void messagesAdded();
@@ -131,7 +137,6 @@ public Q_SLOTS:
   void setUseRegularExpressions(bool useRegexps);
 
 private:
-  void saveTextFile(const QString & filename) const;
   void scheduleIdleProcessing();
 
   bool acceptLogEntry(const LogEntry & item);

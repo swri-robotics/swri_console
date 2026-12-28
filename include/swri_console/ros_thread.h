@@ -33,6 +33,7 @@
 #include <QObject>
 #include <QThread>
 
+#include <atomic>
 #include <memory>
 #include <vector>
 
@@ -48,7 +49,7 @@ class RosThread : public QThread
 public:
   RosThread(int argc, char ** argv);
   /*
-   * Shuts down ROS and causes the thread to exit.
+   * Waits until the thread has exited, and shuts down ROS.
    */
   void shutdown();
 
@@ -79,7 +80,7 @@ private:
   void emptyLogQueue(rcl_interfaces::msg::Log::ConstSharedPtr msg);
 
   bool is_connected_;
-  volatile bool is_running_;
+  std::atomic<bool> is_running_;
 
   rclcpp::Node::SharedPtr nh_;
   rclcpp::Subscription<rcl_interfaces::msg::Log>::SharedPtr rosout_sub_;

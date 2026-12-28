@@ -11,7 +11,7 @@ swri_console is an alternative to rqt_console for viewing the ROS console output
 - Hide or show log messages based on substring matches, or, if you need more power, regular expressions
 - Hide, show, and colorize log messages based on severity
 - Save and load log messages to text files
-- Save and load log messages directly from the `/rosout` topic in a bag file
+- Load log messages directly from the `/rosout` topic in a bag file
 - Right-click on nodes to dynamically set their logger levels
    - *Requires ROS 2 Iron or newer*
 

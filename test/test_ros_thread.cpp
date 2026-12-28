@@ -39,6 +39,7 @@
 #include <deque>
 #include <functional>
 #include <memory>
+#include <ratio>
 #include <string>
 #include <thread>
 #include <vector>
@@ -123,6 +124,54 @@ TEST(RosThread, ReceivesEveryMessageOfABurst)
 
   thread.shutdown();
   EXPECT_TRUE(thread.wait(5000));
+}
+
+TEST(RosThread, CanBeShutDownWhileItConnects)
+{
+  int argc = 1;
+  char name[] = "test_ros_thread";
+  char * argv[] = {name, nullptr};
+
+  // Find out how long it takes to connect.
+  std::chrono::nanoseconds duration{0};
+  {
+    swri_console::RosThread thread(argc, argv);
+    bool is_connected = false;
+    QObject::connect(
+      &thread, &swri_console::RosThread::connected,
+      QCoreApplication::instance(), [&](bool connected) {is_connected = connected;});
+    const auto start = std::chrono::steady_clock::now();
+    thread.start();
+    EXPECT_TRUE(waitFor([&]() {return is_connected;}));
+    duration = std::chrono::steady_clock::now() - start;
+    thread.shutdown();
+    ASSERT_TRUE(thread.wait(5000));
+  }
+
+  // It can be much slower once, which would make this test take very long.
+  duration = std::min<std::chrono::nanoseconds>(duration, std::chrono::milliseconds(250));
+
+  // This used to throw an exception in the thread, which ended the process.
+  const int step_count = 40;
+  for (int i = 0; i < step_count; i++) {
+    swri_console::RosThread thread(argc, argv);
+    thread.start();
+    std::this_thread::sleep_for(duration * i / step_count);
+    thread.shutdown();
+    EXPECT_TRUE(thread.isFinished());
+    EXPECT_FALSE(rclcpp::ok());
+  }
+}
+
+TEST(RosThread, DoesNotUseTheSignalHandlersOfRclcpp)
+{
+  // They would shut ROS down while the thread is using it.
+  int argc = 1;
+  char name[] = "test_ros_thread";
+  char * argv[] = {name, nullptr};
+  swri_console::RosThread thread(argc, argv);
+  EXPECT_EQ(rclcpp::SignalHandlerOptions::None, rclcpp::get_current_signal_handler_options());
+  thread.shutdown();
 }
 
 int main(int argc, char ** argv)

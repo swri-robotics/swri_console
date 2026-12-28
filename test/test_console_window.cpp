@@ -38,11 +38,17 @@
 #include <QColor>
 #include <QColorDialog>
 #include <QDateTime>
+#include <QDialog>
+#include <QFile>
+#include <QFileDialog>
 #include <QInputDialog>
+#include <QIODevice>
 #include <QItemSelectionModel>
 #include <QLabel>
 #include <QLineEdit>
+#include <QList>
 #include <QListView>
+#include <QMessageBox>
 #include <QModelIndex>
 #include <QModelIndexList>
 #include <QObject>
@@ -51,6 +57,7 @@
 #include <QScrollBar>
 #include <QSettings>
 #include <QString>
+#include <QStringList>
 #include <Qt>
 #include <QTemporaryDir>
 #include <QTest>
@@ -86,6 +93,8 @@ protected:
     // Don't use or change the settings of the user who runs the tests.
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, directory_.path());
+    // The dialogs of Qt save settings in this format.
+    QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, directory_.path());
     qunsetenv("RCUTILS_CONSOLE_OUTPUT_FORMAT");
     openWindow();
   }
@@ -241,6 +250,28 @@ protected:
         }
       });
     find<QPushButton>(button)->click();
+    EXPECT_TRUE(is_done);
+  }
+
+  /// Saves the logs with the default options, except for the name of the file.
+  void saveLogs(const QString & filename)
+  {
+    bool is_done = false;
+    QTimer::singleShot(
+      50, [&]() {
+        auto * dialog = qobject_cast<QFileDialog *>(QApplication::activeModalWidget());
+        ASSERT_NE(nullptr, dialog);
+        // Only text files are supported.
+        EXPECT_EQ(QStringList("Text Files (*.txt)"), dialog->nameFilters());
+        ASSERT_EQ(1, dialog->selectedFiles().size());
+        EXPECT_TRUE(dialog->selectedFiles().first().endsWith(".txt"));
+        auto * edit = dialog->findChild<QLineEdit *>(QString("fileNameEdit"));
+        ASSERT_NE(nullptr, edit);
+        edit->setText(filename);
+        is_done = true;
+        static_cast<QDialog *>(dialog)->accept();
+      });
+    find<QAction>("action_SaveLogs")->trigger();
     EXPECT_TRUE(is_done);
   }
 
@@ -918,6 +949,36 @@ TEST_F(ConsoleWindowTest, KeepsTheNodesInOrderAfterMessagesAreCleared)
   window_->clearAll();
   addMessage("n", "new");
   EXPECT_EQ(Messages{"n (1)"}, nodeRows());
+}
+
+TEST_F(ConsoleWindowTest, SavesLogsAsTextByDefault)
+{
+  hideHeaders();
+  addMenu();
+  shownRows();
+  const QString filename = directory_.filePath("logs.txt");
+  saveLogs(filename);
+  QFile file(filename);
+  ASSERT_TRUE(file.open(QIODevice::ReadOnly));
+  EXPECT_EQ("spam\neggs\nham\n", file.readAll().toStdString());
+}
+
+TEST_F(ConsoleWindowTest, ShowsAnErrorIfLogsCannotBeSaved)
+{
+  const QString filename = directory_.filePath("missing/logs.txt");
+  QString message;
+  // The message is shown after the file dialog is closed.
+  QTimer timer;
+  QObject::connect(
+    &timer, &QTimer::timeout, [&]() {
+      if (auto * box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+        message = box->text();
+        box->accept();
+      }
+    });
+  timer.start(20);
+  saveLogs(filename);
+  EXPECT_TRUE(message.contains(filename)) << message.toStdString();
 }
 
 int main(int argc, char ** argv)

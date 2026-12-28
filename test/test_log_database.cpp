@@ -29,8 +29,13 @@
 
 #include <gtest/gtest.h>
 #include <QApplication>
+#include <QByteArray>
 #include <QChar>
+#include <QDir>
+#include <QFile>
+#include <QIODevice>
 #include <QLatin1Char>
+#include <QList>
 #include <QModelIndex>
 #include <QSettings>
 #include <QString>
@@ -39,10 +44,12 @@
 #include <QTextDocument>
 #include <QVariant>
 
-#include <initializer_list>
+#include <sys/resource.h>
 
+#include <csignal>
 #include <cstdint>
 #include <deque>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <set>
@@ -68,6 +75,13 @@ void addMessage(swri_console::LogDatabase & database, int32_t seconds, uint32_t 
   log->stamp.nanosec = nanoseconds;
   database.queueMessage(log);
   database.processQueue();
+}
+
+/// Returns the contents of a file, or an empty string if it doesn't exist.
+std::string readFile(const QString & filename)
+{
+  QFile file(filename);
+  return file.open(QIODevice::ReadOnly) ? file.readAll().toStdString() : "";
 }
 
 /// Returns the relative timestamps that are shown for messages with the given times.
@@ -235,6 +249,73 @@ TEST(LogDatabaseProxyModel, ShowsTheDetailsOfMessages)
     details + "Message: " + log->msg,
     model.index(1).data(swri_console::LogDatabaseProxyModel::ExtendedLogRole)
     .toString().toStdString());
+}
+
+TEST(LogDatabaseProxyModel, SavesTheMessagesThatAreShown)
+{
+  const QTemporaryDir directory;
+  ASSERT_TRUE(directory.isValid());
+  const QString filename = directory.filePath("logs.txt");
+  swri_console::LogDatabase database;
+  swri_console::LogDatabaseProxyModel model(&database);
+  model.setNodeFilter({"talker"});
+  model.setSeverityFilter(0xff);
+  model.setOutputFormat("{severity} {message}");
+
+  EXPECT_EQ("", model.saveToFile(filename).toStdString());
+  EXPECT_TRUE(QFile::exists(filename));
+  EXPECT_EQ("", readFile(filename));
+
+  auto log = std::make_shared<Log>();
+  log->name = "talker";
+  log->level = Log::WARN;
+  log->msg = "25 \u00b0C\nsecond line";
+  database.queueMessage(log);
+  auto hidden = std::make_shared<Log>();
+  hidden->name = "listener";
+  hidden->msg = "hidden";
+  database.queueMessage(hidden);
+  database.processQueue();
+  EXPECT_EQ("", model.saveToFile(filename).toStdString());
+  EXPECT_EQ("WARN 25 \u00b0C\nWARN second line\n", readFile(filename));
+}
+
+TEST(LogDatabaseProxyModel, ReportsErrorsWhenItSaves)
+{
+  const QTemporaryDir directory;
+  ASSERT_TRUE(directory.isValid());
+  swri_console::LogDatabase database;
+  swri_console::LogDatabaseProxyModel model(&database);
+  model.setNodeFilter({"talker"});
+  model.setSeverityFilter(0xff);
+  for (int i = 0; i < 1000; i++) {
+    addMessage(database, 1);
+  }
+  EXPECT_NE("", model.saveToFile(directory.filePath("missing/logs.txt")).toStdString());
+  EXPECT_NE("", model.saveToFile(directory.path()).toStdString());
+
+  // Limiting the size of files has the same effect as a full disk.
+  const QString filename = directory.filePath("logs.txt");
+  QFile file(filename);
+  ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+  file.write("old");
+  file.close();
+  rlimit original_limit = {};
+  ASSERT_EQ(0, getrlimit(RLIMIT_FSIZE, &original_limit));
+  rlimit limit = original_limit;
+  limit.rlim_cur = 4096;
+  const auto original_handler = std::signal(SIGXFSZ, SIG_IGN);
+  ASSERT_EQ(0, setrlimit(RLIMIT_FSIZE, &limit));
+  const QString error = model.saveToFile(filename);
+  EXPECT_EQ(0, setrlimit(RLIMIT_FSIZE, &original_limit));
+  std::signal(SIGXFSZ, original_handler);
+  EXPECT_NE("", error.toStdString());
+  EXPECT_EQ("old", readFile(filename));
+  // There isn't a temporary file left either.
+  EXPECT_EQ(1, QDir(directory.path()).entryList(QDir::Files | QDir::Hidden).size());
+
+  EXPECT_EQ("", model.saveToFile(filename).toStdString());
+  EXPECT_GT(readFile(filename).size(), 4096u);
 }
 
 int main(int argc, char ** argv)
