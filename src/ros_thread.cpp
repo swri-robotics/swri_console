@@ -47,7 +47,10 @@ RosThread::RosThread(int argc, char ** argv)
 : is_connected_(false),
   is_running_(true)
 {
-  rclcpp::init(argc, argv);
+  // The signal handlers of rclcpp shut ROS down on another thread, even while this one is
+  // connecting to it.  That throws exceptions, and can crash the middleware.
+  // UnixSignalHandler already quits the program for the same signals.
+  rclcpp::init(argc, argv, rclcpp::InitOptions(), rclcpp::SignalHandlerOptions::None);
   executor_ = std::make_unique<rclcpp::executors::SingleThreadedExecutor>();
 }
 
@@ -72,6 +75,8 @@ void RosThread::run()
 void RosThread::shutdown()
 {
   is_running_ = false;
+  // ROS can't be shut down while the thread is using it.
+  wait();
   if (rclcpp::ok()) {
     rclcpp::shutdown();
   }

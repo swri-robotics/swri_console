@@ -50,6 +50,7 @@
 #include <QListView>
 #include <QMap>
 #include <QMenu>
+#include <QMessageBox>
 #include <QModelIndex>
 #include <QModelIndexList>
 #include <QPalette>
@@ -328,15 +329,21 @@ void ConsoleWindow::clearMessages()
 
 void ConsoleWindow::saveLogs()
 {
-  QString defaultname = QDateTime::currentDateTime().toString(Qt::ISODate) + ".bag";
+  QString defaultname = QDateTime::currentDateTime().toString(Qt::ISODate) + ".txt";
   QString filename = QFileDialog::getSaveFileName(
     this,
     "Save Logs",
     QDir::homePath() + QDir::separator() +
     defaultname,
-    tr("Bag Files (*.bag);;Text Files (*.txt)"));
-  if (filename != nullptr && !filename.isEmpty()) {
-    db_proxy_->saveToFile(filename);
+    tr("Text Files (*.txt)"));
+  if (filename.isEmpty()) {
+    return;
+  }
+
+  const QString error = db_proxy_->saveToFile(filename);
+  if (!error.isEmpty()) {
+    QMessageBox::warning(
+      this, tr("Save Logs"), tr("Failed to save the logs to %1:\n%2").arg(filename, error));
   }
 }
 

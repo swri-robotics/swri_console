@@ -30,17 +30,16 @@
 #include "swri_console/log_database_proxy_model.h"
 
 #include <QApplication>
+#include <QByteArray>
 #include <QChar>
 #include <QColor>
 #include <QDateTime>
-#include <QFile>
-#include <QMessageBox>
+#include <QIODevice>
 #include <QModelIndex>
 #include <QPalette>
 #include <QRegularExpressionMatch>
+#include <QSaveFile>
 #include <QSettings>
-#include <QTextStream>
-#include <QtGlobal>
 #include <QTimer>
 #include <QVariant>
 
@@ -627,34 +626,20 @@ void LogDatabaseProxyModel::reset()
 }
 
 
-void LogDatabaseProxyModel::saveToFile(const QString & filename) const
+QString LogDatabaseProxyModel::saveToFile(const QString & filename) const
 {
-  if (filename.endsWith(".bag", Qt::CaseInsensitive)) {
-    QMessageBox::information(
-      nullptr,
-      tr("Bag Files not supported"),
-      tr("Reading and writing bag files is not yet supported in ROS 2."));
-  } else {
-    saveTextFile(filename);
+  // This only replaces the file after everything was written.
+  QSaveFile file(filename);
+  if (file.open(QIODevice::WriteOnly)) {
+    for (int i = 0; i < rowCount(QModelIndex()); i++) {
+      file.write(data(index(i), Qt::DisplayRole).toString().toUtf8() + '\n');
+    }
+    // This fails if any of the writes did.
+    if (file.commit()) {
+      return QString();
+    }
   }
-}
-
-void LogDatabaseProxyModel::saveTextFile(const QString & filename) const
-{
-  QFile outFile(filename);
-  if (!outFile.open(QFile::WriteOnly)) {
-    qWarning(
-      "Failed to open file '%s' for writing: %s",
-      qPrintable(filename), qPrintable(outFile.errorString()));
-    return;
-  }
-  QTextStream outstream(&outFile);
-  for (size_t i = 0; i < msg_mapping_.size(); i++) {
-    QString line = data(index(i), Qt::DisplayRole).toString();
-    outstream << line << '\n';
-  }
-  outstream.flush();
-  outFile.close();
+  return file.errorString();
 }
 
 void LogDatabaseProxyModel::handleDatabaseCleared()
