@@ -32,6 +32,7 @@
 #include <QApplication>
 #include <QChar>
 #include <QColor>
+#include <QDateTime>
 #include <QFile>
 #include <QMap>
 #include <QMessageBox>
@@ -240,8 +241,6 @@ void LogDatabaseProxyModel::setExcludeFilters(
   const QStringList & list)
 {
   exclude_strings_ = list;
-  // The text and regexp filters are always updated at the same time, so this
-  // value will be saved by setExcludeRegexpPattern.
   reset();
 }
 
@@ -257,8 +256,6 @@ void LogDatabaseProxyModel::setIncludeRegexpPattern(const QString & pattern)
 void LogDatabaseProxyModel::setExcludeRegexpPattern(const QString & pattern)
 {
   exclude_regexp_.setPattern(pattern);
-  QSettings settings;
-  settings.setValue(SettingsKeys::EXCLUDE_FILTER, pattern);
   reset();
 }
 
@@ -279,8 +276,6 @@ void LogDatabaseProxyModel::setOutputFormat(const QString & format)
 {
   output_format_ = format;
   parseOutputFormat();
-  QSettings settings;
-  settings.setValue(SettingsKeys::OUTPUT_FORMAT, format);
 
   // Unlike most other display-only tweaks, a multi-line format can add or
   // remove rows per log entry (header/footer lines), so msg_mapping_ has
@@ -943,7 +938,16 @@ void LogDatabaseProxyModel::parseOutputFormat()
     return;
   }
 
-  QStringList lines = output_format_.split('\n');
+  // Replace the same escape sequences as ROS 2.  Colors and the other ones for
+  // terminals have no use here.
+  static const QRegularExpression terminal_codes(
+    "(\\\\x1b|\x1b)\\[[0-9;]*m|\\\\x1b|\\\\[abr]");
+  QString format = output_format_;
+  format.remove(terminal_codes);
+  format.replace("\\n", "\n");
+  format.replace("\\t", "\t");
+
+  QStringList lines = format.split('\n');
   int message_line_index = -1;
   for (int i = 0; i < lines.size(); i++) {
     if (lines[i].contains("{message}")) {
@@ -1019,6 +1023,12 @@ QString LogDatabaseProxyModel::substituteTokens(
   line.replace("{file_name}", QString::fromStdString(item.file));
   line.replace("{line_number}", QString::number(item.line));
   line.replace("{time}", stamp);
+  // Unlike {time}, these don't depend on the options for timestamps.
+  line.replace("{time_as_nanoseconds}", QString::number(item.stamp.nanoseconds()));
+  if (line.contains("{date_time_with_ms}")) {
+    const QDateTime time = QDateTime::fromMSecsSinceEpoch(item.stamp.nanoseconds() / 1000000);
+    line.replace("{date_time_with_ms}", time.toString("yyyy-MM-dd hh:mm:ss.zzz"));
+  }
   line.replace("{message}", message);
   return line;
 }

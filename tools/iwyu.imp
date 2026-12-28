@@ -57,9 +57,15 @@
   # Qt 6 names that Qt 5 doesn't have, which are only used by Qt's own templates and by the
   # conversions of strings.
   { symbol: ["qt_ptr_swap", "private", "<QString>", "public"] },
+  { symbol: ["lengthHelperPointer", "private", "<QString>", "public"] },
+  { symbol: ["QtPrivate::lengthHelperPointer", "private", "<QString>", "public"] },
   { symbol: ["lengthHelperContainer", "private", "<QString>", "public"] },
   { symbol: ["QtPrivate::lengthHelperContainer", "private", "<QString>", "public"] },
   { symbol: ["QAnyStringView::QAnyStringView", "private", "<QString>", "public"] },
+  # Qt 6 declares these in separate headers, which Qt 5 doesn't have.  <QTest> includes them.
+  { symbol: ["QTest::keyClick", "private", "<QTest>", "public"] },
+  { symbol: ["QTest::keyClicks", "private", "<QTest>", "public"] },
+  { symbol: ["QTest::qWait", "private", "<QTest>", "public"] },
   # Declared in qcontainerfwd.h along with the other containers.
   { symbol: ["QStringList", "private", "<QStringList>", "public"] },
 

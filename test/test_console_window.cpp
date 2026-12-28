@@ -29,18 +29,30 @@
 
 #include <gtest/gtest.h>
 #include <QAbstractItemModel>
+#include <QAction>
 #include <QApplication>
+#include <QByteArray>
+#include <QDateTime>
+#include <QInputDialog>
+#include <QLineEdit>
 #include <QListView>
 #include <QModelIndex>
+#include <QObject>
 #include <QSettings>
 #include <QString>
+#include <Qt>
 #include <QTemporaryDir>
+#include <QTest>
+#include <QtGlobal>
+#include <QTimer>
 #include <QVariant>
+#include <QWidget>
 
 #include <cstddef>
-#include <iterator>
+#include <initializer_list>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <rcl_interfaces/msg/log.hpp>
@@ -61,11 +73,29 @@ protected:
     // Don't use or change the settings of the user who runs the tests.
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, directory_.path());
+    qunsetenv("RCUTILS_CONSOLE_OUTPUT_FORMAT");
+    openWindow();
+  }
+
+  /// Opens a new window, which loads the settings, in place of the last one.
+  void openWindow()
+  {
+    window_.reset();
     window_ = std::make_unique<swri_console::ConsoleWindow>(&database_);
-    nodes_ = window_->findChild<QListView *>("nodeList");
-    messages_ = window_->findChild<QListView *>("messageList");
-    ASSERT_NE(nullptr, nodes_);
-    ASSERT_NE(nullptr, messages_);
+    nodes_ = find<QListView>("nodeList");
+    messages_ = find<QListView>("messageList");
+    window_->show();
+    // Fields only get the focus in the active window.
+    window_->activateWindow();
+    QTest::qWait(50);
+  }
+
+  template<class T>
+  T * find(const char * name)
+  {
+    T * object = window_->findChild<T *>(name);
+    EXPECT_NE(nullptr, object) << name;
+    return object;
   }
 
   void addMessage(const std::string & name, const std::string & text)
@@ -85,8 +115,8 @@ protected:
     nodes_->setCurrentIndex(nodes_->model()->index(row, 0));
   }
 
-  /// Returns the text of the messages that are shown, without their headers.
-  std::vector<std::string> shownMessages()
+  /// Returns the rows that are shown in the list of messages.
+  std::vector<std::string> shownRows()
   {
     // Messages that were received before a filter changed are added when Qt is idle.
     for (int i = 0; i < 10; i++) {
@@ -94,10 +124,56 @@ protected:
     }
     std::vector<std::string> shown;
     for (int i = 0; i < messages_->model()->rowCount(QModelIndex()); i++) {
-      const QString text = messages_->model()->index(i, 0).data().toString();
-      shown.push_back(text.section("] ", 1).toStdString());
+      shown.push_back(messages_->model()->index(i, 0).data().toString().toStdString());
     }
     return shown;
+  }
+
+  /// Returns the text of the messages that are shown, without their headers.
+  std::vector<std::string> shownMessages()
+  {
+    std::vector<std::string> shown = shownRows();
+    for (std::string & row : shown) {
+      row = QString::fromStdString(row).section("] ", 1).toStdString();
+    }
+    return shown;
+  }
+
+  /// Returns the messages that are highlighted because they match an unfinished filter.
+  std::vector<std::string> highlightedMessages()
+  {
+    const std::vector<std::string> shown = shownMessages();
+    std::vector<std::string> highlighted;
+    for (size_t i = 0; i < shown.size(); i++) {
+      if (messages_->model()->index(static_cast<int>(i), 0).data(Qt::BackgroundRole).isValid()) {
+        highlighted.push_back(shown[i]);
+      }
+    }
+    return highlighted;
+  }
+
+  /// Adds the messages "spam", "eggs" and "ham", and selects their node.
+  void addMenu()
+  {
+    for (const std::string text : {"spam", "eggs", "ham"}) {
+      addMessage("talker", text);
+    }
+    nodes_->selectAll();
+  }
+
+  /// Answers the dialog for the format of the messages.
+  void enterFormat(const QString * format)
+  {
+    QTimer::singleShot(
+      50, [format]() {
+        auto * dialog = qobject_cast<QInputDialog *>(QApplication::activeModalWidget());
+        ASSERT_NE(nullptr, dialog);
+        if (format != nullptr) {
+          dialog->setTextValue(*format);
+        }
+        dialog->accept();
+      });
+    window_->selectMessageFormat();
   }
 
   QTemporaryDir directory_;
@@ -138,6 +214,169 @@ TEST_F(ConsoleWindowTest, ShowsTheNamesOfTheSelectedNodesInItsTitle)
   nodes_->clearSelection();
   EXPECT_EQ("SWRI Console ()", window_->windowTitle().toStdString());
   EXPECT_TRUE(shownMessages().empty());
+}
+
+using Messages = std::vector<std::string>;
+
+TEST_F(ConsoleWindowTest, RestoresTheFilters)
+{
+  addMenu();
+  for (const bool use_regexps : {false, true}) {
+    SCOPED_TRACE(use_regexps);
+    find<QAction>("action_RegularExpressions")->setChecked(use_regexps);
+    find<QLineEdit>("includeText")->setText("am");
+    find<QLineEdit>("excludeText")->setText("spam");
+    find<QLineEdit>("highlightText")->setText("ham");
+
+    openWindow();
+    EXPECT_EQ("am", find<QLineEdit>("includeText")->text());
+    EXPECT_EQ("spam", find<QLineEdit>("excludeText")->text());
+    EXPECT_EQ("ham", find<QLineEdit>("highlightText")->text());
+    addMessage("talker", "more ham");
+    nodes_->selectAll();
+    EXPECT_EQ("ham", shownMessages().at(0));
+
+    // Clearing the filter has to be saved too.
+    find<QLineEdit>("excludeText")->clear();
+    openWindow();
+    EXPECT_EQ("", find<QLineEdit>("excludeText")->text());
+  }
+}
+
+TEST_F(ConsoleWindowTest, SavesAFilterThatIsBeingTyped)
+{
+  auto * exclude = find<QLineEdit>("excludeText");
+  exclude->setFocus();
+  QTest::keyClicks(exclude, "spam");
+  openWindow();
+  EXPECT_EQ("spam", find<QLineEdit>("excludeText")->text());
+}
+
+TEST_F(ConsoleWindowTest, ExcludesMessagesAfterEnterIsPressed)
+{
+  addMenu();
+  for (const bool use_regexps : {false, true}) {
+    SCOPED_TRACE(use_regexps);
+    find<QAction>("action_RegularExpressions")->setChecked(use_regexps);
+    auto * exclude = find<QLineEdit>("excludeText");
+    exclude->clear();
+    exclude->setFocus();
+    ASSERT_TRUE(exclude->hasFocus());
+
+    QTest::keyClicks(exclude, "spam");
+    EXPECT_EQ((Messages{"spam", "eggs", "ham"}), shownMessages());
+    EXPECT_EQ(Messages{"spam"}, highlightedMessages());
+    QTest::keyClick(exclude, Qt::Key_Return);
+    EXPECT_EQ((Messages{"eggs", "ham"}), shownMessages());
+
+    // Moving the cursor isn't a change, so this doesn't show them again.
+    QTest::keyClick(exclude, Qt::Key_Left);
+    EXPECT_EQ((Messages{"eggs", "ham"}), shownMessages());
+
+    // With Qt 6, this used to show them again, and never hid them.
+    find<QLineEdit>("includeText")->setFocus();
+    EXPECT_EQ((Messages{"eggs", "ham"}), shownMessages());
+  }
+}
+
+TEST_F(ConsoleWindowTest, ExcludesMessagesAfterLeavingTheField)
+{
+  addMenu();
+  auto * exclude = find<QLineEdit>("excludeText");
+  exclude->setFocus();
+  QTest::keyClicks(exclude, "spam");
+  EXPECT_EQ((Messages{"spam", "eggs", "ham"}), shownMessages());
+  find<QLineEdit>("includeText")->setFocus();
+  EXPECT_EQ((Messages{"eggs", "ham"}), shownMessages());
+  EXPECT_TRUE(highlightedMessages().empty());
+}
+
+TEST_F(ConsoleWindowTest, OnlyPreviewsTheTermThatIsBeingTyped)
+{
+  addMenu();
+  auto * exclude = find<QLineEdit>("excludeText");
+  exclude->setFocus();
+  QTest::keyClicks(exclude, "spam");
+  QTest::keyClick(exclude, Qt::Key_Return);
+  QTest::keyClicks(exclude, ";eg");
+  EXPECT_EQ((Messages{"eggs", "ham"}), shownMessages());
+  EXPECT_EQ(Messages{"eggs"}, highlightedMessages());
+  QTest::keyClick(exclude, Qt::Key_Return);
+  EXPECT_EQ(Messages{"ham"}, shownMessages());
+}
+
+TEST_F(ConsoleWindowTest, RestoresTheOptions)
+{
+  const std::vector<const char *> names = {
+    "action_ShowTimestamps", "action_AbsoluteTimestamps", "action_Use_human_readable_time",
+    "action_ShowLoggerName", "action_ShowFunctionName", "action_RegularExpressions",
+    "action_ColorizeLogs"};
+  for (int repeat = 0; repeat < 2; repeat++) {
+    std::vector<bool> expected;
+    for (const char * name : names) {
+      auto * action = find<QAction>(name);
+      action->setChecked(!action->isChecked());
+      expected.push_back(action->isChecked());
+    }
+    openWindow();
+    for (size_t i = 0; i < names.size(); i++) {
+      EXPECT_EQ(expected[i], find<QAction>(names[i])->isChecked()) << names[i];
+    }
+  }
+}
+
+TEST_F(ConsoleWindowTest, AppliesTheRestoredOptions)
+{
+  find<QAction>("action_ShowTimestamps")->setChecked(false);
+  find<QAction>("action_ShowLoggerName")->setChecked(false);
+  find<QAction>("action_ShowFunctionName")->setChecked(false);
+  openWindow();
+  addMessage("talker", "text");
+  nodes_->selectAll();
+  EXPECT_EQ(Messages{"I [] text"}, shownRows());
+}
+
+TEST_F(ConsoleWindowTest, DoesNotSaveTheFormatOfTheEnvironment)
+{
+  const QString format = "MINE {message}";
+  enterFormat(&format);
+  addMessage("talker", "text");
+
+  qputenv("RCUTILS_CONSOLE_OUTPUT_FORMAT", "ENV {message}");
+  openWindow();
+  addMessage("talker", "text");
+  nodes_->selectAll();
+  EXPECT_EQ("ENV text", shownRows().at(0));
+  // Accepting the dialog without a change shouldn't save it either.
+  enterFormat(nullptr);
+
+  qunsetenv("RCUTILS_CONSOLE_OUTPUT_FORMAT");
+  openWindow();
+  addMessage("talker", "text");
+  nodes_->selectAll();
+  EXPECT_EQ("MINE text", shownRows().at(0));
+}
+
+TEST_F(ConsoleWindowTest, SupportsTheFormatsOfRos)
+{
+  // The time of the messages is one second.
+  const std::string date_time =
+    QDateTime::fromMSecsSinceEpoch(1000).toString("yyyy-MM-dd hh:mm:ss.zzz").toStdString();
+  const std::vector<std::pair<QString, Messages>> formats = {
+    {"[{severity}] [{name}]: {message}", {"[INFO] [talker]: text"}},
+    {"{time_as_nanoseconds} {message}", {"1000000000 text"}},
+    {"{date_time_with_ms} {message}", {date_time + " text"}},
+    {"{name}\\t{message}\\nend", {"talker\ttext", "end"}},
+    {"\\x1b[1;32m{message}\\x1b[0m\\a\\b\\r", {"text"}},
+    {"\x1b[32m{message}\x1b[0m", {"text"}},
+  };
+  addMessage("talker", "text");
+  nodes_->selectAll();
+  for (const auto & format : formats) {
+    SCOPED_TRACE(format.first.toStdString());
+    enterFormat(&format.first);
+    EXPECT_EQ(format.second, shownRows());
+  }
 }
 
 int main(int argc, char ** argv)
