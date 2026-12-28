@@ -33,6 +33,7 @@
 #include <Qt>
 #include <QVariant>
 
+#include <algorithm>
 #include <cstdio>
 #include <utility>
 
@@ -125,17 +126,20 @@ void NodeListModel::handleMessagesAdded()
 {
   const std::map<std::string, size_t> & msg_counts = db_->messageCounts();
 
-  size_t i = 0;
   for (const auto & msg_count : msg_counts) {
     if (!data_.count(msg_count.first)) {
-      beginInsertRows(QModelIndex(), i, i);
+      // The list can have nodes that aren't in the database, because they're kept
+      // after it's cleared.
+      const auto position =
+        std::lower_bound(ordering_.begin(), ordering_.end(), msg_count.first);
+      const int row = static_cast<int>(position - ordering_.begin());
+      beginInsertRows(QModelIndex(), row, row);
       data_[msg_count.first] = msg_count.second;
-      ordering_.insert(ordering_.begin() + i, msg_count.first);
+      ordering_.insert(position, msg_count.first);
       endInsertRows();
     } else {
       data_[msg_count.first] = msg_count.second;
     }
-    i++;
   }
 
   Q_EMIT dataChanged(

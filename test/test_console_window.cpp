@@ -35,6 +35,8 @@
 #include <QChar>
 #include <QCheckBox>
 #include <QClipboard>
+#include <QColor>
+#include <QColorDialog>
 #include <QDateTime>
 #include <QInputDialog>
 #include <QItemSelectionModel>
@@ -44,6 +46,7 @@
 #include <QModelIndex>
 #include <QModelIndexList>
 #include <QObject>
+#include <QPalette>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSettings>
@@ -219,6 +222,43 @@ protected:
   {
     const QScrollBar * scroll_bar = messages_->verticalScrollBar();
     return scroll_bar->value() == scroll_bar->maximum();
+  }
+
+  /// Clicks the button of a color, and accepts or cancels the dialog.
+  void pickColor(const char * button, const QColor & color, bool accept)
+  {
+    bool is_done = false;
+    QTimer::singleShot(
+      50, [&]() {
+        auto * dialog = qobject_cast<QColorDialog *>(QApplication::activeModalWidget());
+        ASSERT_NE(nullptr, dialog);
+        dialog->setCurrentColor(color);
+        is_done = true;
+        if (accept) {
+          dialog->accept();
+        } else {
+          dialog->reject();
+        }
+      });
+    find<QPushButton>(button)->click();
+    EXPECT_TRUE(is_done);
+  }
+
+  /// Returns the name of the color of a row, or an empty string if it doesn't have one.
+  std::string rowColor(int row, Qt::ItemDataRole role)
+  {
+    const QVariant color = messages_->model()->index(row, 0).data(role);
+    return color.isValid() ? color.value<QColor>().name().toStdString() : "";
+  }
+
+  /// Returns the text of each row in the list of nodes.
+  std::vector<std::string> nodeRows()
+  {
+    std::vector<std::string> rows;
+    for (int i = 0; i < nodes_->model()->rowCount(QModelIndex()); i++) {
+      rows.push_back(nodes_->model()->index(i, 0).data().toString().toStdString());
+    }
+    return rows;
   }
 
   /// Returns if a filter's label is red, because the filter isn't valid.
@@ -762,6 +802,122 @@ TEST_F(ConsoleWindowTest, ShowsEveryMessageIfTheSavedFilterIsInvalid)
   EXPECT_EQ("a (b", find<QLineEdit>("includeText")->text().toStdString());
   EXPECT_TRUE(isMarkedInvalid("includeLabel"));
   EXPECT_EQ(3u, shownMessages().size());
+}
+
+TEST_F(ConsoleWindowTest, DoesNotSaveTheDefaultColors)
+{
+  const std::vector<QString> keys = {
+    swri_console::SettingsKeys::DEBUG_COLOR, swri_console::SettingsKeys::INFO_COLOR,
+    swri_console::SettingsKeys::WARN_COLOR, swri_console::SettingsKeys::ERROR_COLOR,
+    swri_console::SettingsKeys::FATAL_COLOR, swri_console::SettingsKeys::HIGHLIGHT_COLOR};
+  for (const QString & key : keys) {
+    EXPECT_FALSE(QSettings().contains(key)) << key.toStdString();
+  }
+
+  // The defaults are from the theme, so they change with it.
+  const QPalette original_palette = QApplication::palette();
+  for (const char * name : {"#102030", "#f0e0d0"}) {
+    QPalette palette = original_palette;
+    palette.setColor(QPalette::Text, QColor(name));
+    QApplication::setPalette(palette);
+    openWindow();
+    addMessage("talker", "text");
+    nodes_->selectAll();
+    shownRows();
+    EXPECT_EQ(name, rowColor(0, Qt::ForegroundRole));
+  }
+  QApplication::setPalette(original_palette);
+}
+
+TEST_F(ConsoleWindowTest, OnlySavesTheColorsThatThePickerAccepts)
+{
+  addMessage("talker", "text");
+  nodes_->selectAll();
+  shownRows();
+  const std::string original = rowColor(0, Qt::ForegroundRole);
+  pickColor("infoColorWidget", QColor("#123456"), false);
+  EXPECT_EQ(original, rowColor(0, Qt::ForegroundRole));
+  EXPECT_FALSE(QSettings().contains(swri_console::SettingsKeys::INFO_COLOR));
+
+  pickColor("infoColorWidget", QColor("#123456"), true);
+  pickColor("highlightColorWidget", QColor("#abcdef"), true);
+  EXPECT_FALSE(QSettings().contains(swri_console::SettingsKeys::DEBUG_COLOR));
+  find<QLineEdit>("highlightText")->setText("text");
+  openWindow();
+  nodes_->selectAll();
+  shownRows();
+  EXPECT_EQ("#123456", rowColor(0, Qt::ForegroundRole));
+  EXPECT_EQ("#abcdef", rowColor(0, Qt::BackgroundRole));
+}
+
+TEST_F(ConsoleWindowTest, KeepsTheSelectionWhenAColorChanges)
+{
+  addMenu();
+  shownRows();
+  selectRows({1});
+  const std::vector<const char *> buttons = {
+    "debugColorWidget", "infoColorWidget", "warnColorWidget", "errorColorWidget",
+    "fatalColorWidget", "highlightColorWidget"};
+  for (const char * button : buttons) {
+    SCOPED_TRACE(button);
+    pickColor(button, QColor("#123456"), true);
+    // The list isn't loaded again either.
+    ASSERT_EQ(3, messages_->model()->rowCount(QModelIndex()));
+    const QModelIndexList selected = messages_->selectionModel()->selectedIndexes();
+    ASSERT_EQ(1, selected.size());
+    EXPECT_EQ(1, selected.first().row());
+  }
+  EXPECT_EQ("#123456", rowColor(1, Qt::ForegroundRole));
+}
+
+TEST_F(ConsoleWindowTest, KeepsTheNodeColorsOfOtherWindows)
+{
+  const std::vector<std::string> names = {"a", "b", "c"};
+  for (const std::string & name : names) {
+    addMessage(name, "text");
+  }
+  const auto expect_colors = [&](const std::vector<std::string> & expected) {
+      openWindow();
+      nodes_->selectAll();
+      ASSERT_EQ(3u, shownRows().size());
+      for (int i = 0; i < 3; i++) {
+        EXPECT_EQ(expected[i], rowColor(i, Qt::BackgroundRole)) << names[i];
+      }
+    };
+
+  // Neither window has the color that the other one sets.
+  auto other = std::make_unique<swri_console::ConsoleWindow>(&database_);
+  window_->setNodeColor("a", QColor("#ff0000"));
+  other->setNodeColor("b", QColor("#00ff00"));
+  window_->setNodeColor("c", QColor("#0000ff"));
+  expect_colors({"#ff0000", "#00ff00", "#0000ff"});
+
+  window_->clearNodeColor("b");
+  expect_colors({"#ff0000", "", "#0000ff"});
+  // This window doesn't know about this color.
+  other->clearNodeColor("c");
+  expect_colors({"#ff0000", "", ""});
+}
+
+TEST_F(ConsoleWindowTest, KeepsTheNodesInOrderAfterMessagesAreCleared)
+{
+  for (const std::string name : {"c", "b", "d"}) {
+    addMessage(name, "old");
+  }
+  selectNode(1);
+  window_->clearMessages();
+  for (const std::string name : {"z", "m", "c", "a"}) {
+    addMessage(name, "new");
+  }
+  EXPECT_EQ((Messages{"a (1)", "b (0)", "c (1)", "d (0)", "m (1)", "z (1)"}), nodeRows());
+  // The same node is still selected.
+  EXPECT_EQ("SWRI Console (c)", window_->windowTitle().toStdString());
+  ASSERT_EQ(1, nodes_->selectionModel()->selectedIndexes().size());
+  EXPECT_EQ(2, nodes_->selectionModel()->selectedIndexes().first().row());
+
+  window_->clearAll();
+  addMessage("n", "new");
+  EXPECT_EQ(Messages{"n (1)"}, nodeRows());
 }
 
 int main(int argc, char ** argv)

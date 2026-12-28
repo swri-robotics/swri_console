@@ -34,7 +34,6 @@
 #include <QColor>
 #include <QDateTime>
 #include <QFile>
-#include <QMap>
 #include <QMessageBox>
 #include <QModelIndex>
 #include <QPalette>
@@ -44,7 +43,6 @@
 #include <QtGlobal>
 #include <QTimer>
 #include <QVariant>
-#include <QVariantMap>
 
 #include <algorithm>
 #include <cstdint>
@@ -294,7 +292,7 @@ void LogDatabaseProxyModel::setExcludePreviewFilter(const QString & term)
     exclude_preview_regexp_.setPattern(QString());
   }
 
-  repaintBackgrounds();
+  repaintRows();
 }
 
 void LogDatabaseProxyModel::setOutputFormat(const QString & format)
@@ -308,13 +306,14 @@ void LogDatabaseProxyModel::setOutputFormat(const QString & format)
   reset();
 }
 
-void LogDatabaseProxyModel::repaintBackgrounds()
+void LogDatabaseProxyModel::repaintRows()
 {
-  // Highlight (like the exclude preview) never changes which rows are
-  // accepted, so there's no need to rebuild msg_mapping_ via reset(); just
-  // repaint the affected rows.
+  // Colors (including the highlight and the exclude preview) never change
+  // which rows are accepted, so there's no need to rebuild msg_mapping_ via
+  // reset(), which would also clear the selection; just repaint the rows.
   if (rowCount(QModelIndex()) > 0) {
-    Q_EMIT dataChanged(index(0), index(rowCount(QModelIndex()) - 1), {Qt::BackgroundRole});
+    Q_EMIT dataChanged(
+      index(0), index(rowCount(QModelIndex()) - 1), {Qt::BackgroundRole, Qt::ForegroundRole});
   }
 }
 
@@ -323,7 +322,7 @@ void LogDatabaseProxyModel::setHighlightFilters(const QStringList & list)
   highlight_strings_ = list;
   // The text and regexp filters are always updated at the same time, so this
   // value will be saved by setHighlightRegexpPattern.
-  repaintBackgrounds();
+  repaintRows();
 }
 
 void LogDatabaseProxyModel::setHighlightRegexpPattern(const QString & pattern)
@@ -331,15 +330,13 @@ void LogDatabaseProxyModel::setHighlightRegexpPattern(const QString & pattern)
   highlight_regexp_.setPattern(pattern);
   QSettings settings;
   settings.setValue(SettingsKeys::HIGHLIGHT_FILTER, pattern);
-  repaintBackgrounds();
+  repaintRows();
 }
 
 void LogDatabaseProxyModel::setHighlightColor(const QColor & highlight_color)
 {
   highlight_color_ = highlight_color;
-  QSettings settings;
-  settings.setValue(SettingsKeys::HIGHLIGHT_COLOR, highlight_color);
-  repaintBackgrounds();
+  repaintRows();
 }
 
 bool LogDatabaseProxyModel::isHighlightValid() const
@@ -353,71 +350,44 @@ bool LogDatabaseProxyModel::isHighlightValid() const
 void LogDatabaseProxyModel::setDebugColor(const QColor & debug_color)
 {
   debug_color_ = debug_color;
-  QSettings settings;
-  settings.setValue(SettingsKeys::DEBUG_COLOR, debug_color);
-  reset();
+  repaintRows();
 }
 
 void LogDatabaseProxyModel::setInfoColor(const QColor & info_color)
 {
   info_color_ = info_color;
-  QSettings settings;
-  settings.setValue(SettingsKeys::INFO_COLOR, info_color);
-  reset();
+  repaintRows();
 }
 
 void LogDatabaseProxyModel::setWarnColor(const QColor & warn_color)
 {
   warn_color_ = warn_color;
-  QSettings settings;
-  settings.setValue(SettingsKeys::WARN_COLOR, warn_color);
-  reset();
+  repaintRows();
 }
 
 void LogDatabaseProxyModel::setErrorColor(const QColor & error_color)
 {
   error_color_ = error_color;
-  QSettings settings;
-  settings.setValue(SettingsKeys::ERROR_COLOR, error_color);
-  reset();
+  repaintRows();
 }
 
 void LogDatabaseProxyModel::setFatalColor(const QColor & fatal_color)
 {
   fatal_color_ = fatal_color;
-  QSettings settings;
-  settings.setValue(SettingsKeys::FATAL_COLOR, fatal_color);
-  reset();
+  repaintRows();
 }
 
 void LogDatabaseProxyModel::setNodeColor(const std::string & node, const QColor & color)
 {
   node_colors_[node] = color;
-
-  QVariantMap map;
-  for (const auto & kv : node_colors_) {
-    map.insert(QString::fromStdString(kv.first), kv.second);
-  }
-  QSettings settings;
-  settings.setValue(SettingsKeys::NODE_COLORS, map);
-
-  repaintBackgrounds();
+  repaintRows();
 }
 
 void LogDatabaseProxyModel::clearNodeColor(const std::string & node)
 {
-  if (node_colors_.erase(node) == 0) {
-    return;
+  if (node_colors_.erase(node) > 0) {
+    repaintRows();
   }
-
-  QVariantMap map;
-  for (const auto & kv : node_colors_) {
-    map.insert(QString::fromStdString(kv.first), kv.second);
-  }
-  QSettings settings;
-  settings.setValue(SettingsKeys::NODE_COLORS, map);
-
-  repaintBackgrounds();
 }
 
 int LogDatabaseProxyModel::rowCount(const QModelIndex & parent) const
