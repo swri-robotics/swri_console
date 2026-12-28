@@ -94,8 +94,6 @@ LogDatabaseProxyModel::LogDatabaseProxyModel(LogDatabase * db)
   , error_color_(Qt::red)
   , fatal_color_(Qt::magenta)
   , db_(db)
-  , failedSearchText_("")
-  , failedSearchIndex_(0)
 {
   QObject::connect(
     db_, SIGNAL(databaseCleared()),
@@ -424,77 +422,40 @@ bool LogDatabaseProxyModel::isExcludeValid() const
   return true;
 }
 
-// Locates the next index based on search criteria, VCM 25 April 2017
-// searchText_ - string from searchText, all upper case and trimmed spaces
-// index - currently selected item in messageList
-// increment - +1 = next||search(i.e. down), -1 = prev (i.e. up)
-int LogDatabaseProxyModel::getItemIndex(const QString & searchText, int index, int increment)
+int LogDatabaseProxyModel::getItemIndex(
+  const QString & search_text, int index, int increment) const
 {
-  int searchNotFound = -1;  // indicates search not found
-  int counter = 0;  // used to stop loop once full list has been searched
-  // tells main loop to run a partial search, triggered by prior failed search
-  bool partialSearch = false;
-  if (searchText.isEmpty() || msg_mapping_.empty()) {  // skip search for 1)empty string 2)empty set
-    clearSearchFailure();  // reset failed search variables
-    return searchNotFound;
+  const int row_count = static_cast<int>(msg_mapping_.size());
+  if (search_text.isEmpty()) {
+    return -1;
   }
 
-  // round corners for searches
-  if (index < 0) {  // if index < 0, set to size()-1;
-    index = static_cast<int>(msg_mapping_.size()) - 1;
-  } else if (index >= msg_mapping_.size()) {  // if index >size(), set to 0;
+  // Continue at the other end of the list.
+  if (index < 0) {
+    index = row_count - 1;
+  } else if (index >= row_count) {
     index = 0;
   }
 
-  // trigger partial search if:
-  //   searchText_ conaints prior failed text
-  //   prior failed text is not empty
-  //   failed index is not 0
-  //   failed search index isn't greater than current index, this could happen through user
-  //     interface message selection. Software should clear the variables when UI is adjusted.
-  if (searchText.contains(failedSearchText_) && failedSearchText_ != "" &&
-    failedSearchIndex_ != 0 && failedSearchIndex_ <= msg_mapping_.size())
-  {
-    partialSearch = true;
-    index = failedSearchIndex_ - 1;
-    counter = failedSearchIndex_;
+  for (int i = 0; i < row_count; i++) {
+    if (messageLine(msg_mapping_[index]).contains(search_text, Qt::CaseInsensitive)) {
+      return index;
+    }
+    index = (index + increment + row_count) % row_count;
   }
-  int i;
-  // loop through all messages until end or match is found
-  for (i = 0; i < msg_mapping_.size(); i++) {
-    const LineMap line_idx = msg_mapping_[index];
-    const LogEntry & item = db_->log()[line_idx.log_index];
-    QString tempString = item.text.join("|");  // concatenate strings
-    if (tempString.toUpper().contains(searchText)) {  // search match found
-      clearSearchFailure();  // reset failed search variables
-      return index;  // match found, return location and exit loop
-    }
-    counter++;  // used to track total search length
-    if (counter >= msg_mapping_.size()) {  // exit if all messages have been scanned
-      // store failed text if one isn't already stored
-      if ((!partialSearch) || (failedSearchText_ == "")) {
-        failedSearchText_ = searchText;
-      }
-      failedSearchIndex_ = msg_mapping_.size();
-      return searchNotFound;  // match not found, return -1 and exit loop
-    }
-    // increment (next/search) or decrement (prev) index then address corner rounding
-    index = index + increment;
-    if (index < 0) {  // less than 0 set to max
-      index = static_cast<int>(msg_mapping_.size() - 1);
-    } else if (index >= msg_mapping_.size()) {  // greater than max, set to 0
-      index = 0;
-    }
-  }
-
   return -1;
 }
 
-void LogDatabaseProxyModel::clearSearchFailure()
+QString LogDatabaseProxyModel::messageLine(const LineMap & line_map) const
 {
-  // reset failed search variables, VCM 27 April 2017
-  failedSearchIndex_ = 0;
-  failedSearchText_ = "";
+  // A custom format can have other lines before and after the message.
+  return db_->log()[line_map.log_index].text.value(
+    line_map.line_index - static_cast<int>(format_pre_lines_.size()));
+}
+
+size_t LogDatabaseProxyModel::logIndex(const QModelIndex & index) const
+{
+  return msg_mapping_.at(index.row()).log_index;
 }
 
 QVariant LogDatabaseProxyModel::data(
@@ -724,7 +685,6 @@ void LogDatabaseProxyModel::saveTextFile(const QString & filename) const
 void LogDatabaseProxyModel::handleDatabaseCleared()
 {
   reset();
-  clearSearchFailure();  // reset failed search variables, VCM 26 April 2017
 }
 
 void LogDatabaseProxyModel::processNewMessages()
