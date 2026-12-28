@@ -57,11 +57,15 @@
   # Qt 6 names that Qt 5 doesn't have, which are only used by Qt's own templates and by the
   # conversions of strings.
   { symbol: ["qt_ptr_swap", "private", "<QString>", "public"] },
+  { symbol: ["lengthHelperContainer", "private", "<QString>", "public"] },
+  { symbol: ["QtPrivate::lengthHelperContainer", "private", "<QString>", "public"] },
   { symbol: ["QAnyStringView::QAnyStringView", "private", "<QString>", "public"] },
   # Declared in qcontainerfwd.h along with the other containers.
   { symbol: ["QStringList", "private", "<QStringList>", "public"] },
 
-  # This declares the reader that it returns.  rosbag2_cpp isn't a direct dependency.
+  # This declares the reader and writer that it returns.  rosbag2_cpp isn't a direct dependency.
   { include: ["<rosbag2_cpp/reader.hpp>", "private", "<rosbag2_transport/reader_writer_factory.hpp>", "public"] },
   { include: ["\"rosbag2_cpp/reader.hpp\"", "private", "<rosbag2_transport/reader_writer_factory.hpp>", "public"] },
+  { include: ["<rosbag2_cpp/writer.hpp>", "private", "<rosbag2_transport/reader_writer_factory.hpp>", "public"] },
+  { include: ["\"rosbag2_cpp/writer.hpp\"", "private", "<rosbag2_transport/reader_writer_factory.hpp>", "public"] },
 ]

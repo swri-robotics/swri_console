@@ -32,6 +32,9 @@
   <exec_depend>libqtwidgets</exec_depend>
   <exec_depend>libqtcore</exec_depend>
   <exec_depend>libqtgui</exec_depend>
+  <!-- These are the plugins that rosbag2 needs to read compressed, SQLite and MCAP bags. -->
+  <exec_depend>rosbag2_compression_zstd</exec_depend>
+  <exec_depend>rosbag2_storage_default_plugins</exec_depend>
   <exec_depend>rosbag2_storage_mcap</exec_depend>
 
   <test_depend>ament_cmake_copyright</test_depend>
