@@ -34,6 +34,7 @@
 #include <QList>
 #include <QObject>
 
+#include <optional>
 #include <vector>
 
 #include <rcl_interfaces/msg/log.hpp>
@@ -60,6 +61,8 @@ public Q_SLOTS:
   void createNewWindow();
   void fontSelectionChanged(const QFont & font);
   void selectFont();
+  /// Shows in every window if we're connected to ROS.
+  void setConnected(bool connected);
 
 Q_SIGNALS:
   void fontChanged(const QFont & font);
@@ -72,8 +75,10 @@ private:
   // cause the GUI thread to block.
   RosThread ros_thread_;
 
-  bool connected_;
+  /// Not set until the ROS thread has connected.
+  std::optional<bool> connected_;
 
+  /// The open windows.  They're deleted when they're closed.
   QList<ConsoleWindow *> windows_;
 
   LogDatabase db_;

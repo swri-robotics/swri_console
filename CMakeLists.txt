@@ -145,6 +145,7 @@ if(BUILD_TESTING)
   endfunction()
 
   swri_console_add_test(test_bag_reader)
+  swri_console_add_test(test_console_master)
   swri_console_add_test(test_console_window)
   swri_console_add_test(test_log_database)
   swri_console_add_test(test_ros_thread)

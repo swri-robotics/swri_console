@@ -81,7 +81,10 @@ public Q_SLOTS:
   void setFollowNewest(bool);
   void toggleAlternateRowColors(bool);
 
+  /// Turns Follow Newest Messages on if the user scrolled to the end, and off otherwise.
   void userScrolled(int);
+  /// Called when messages are added or removed, or the size of the list changes.
+  void scrollRangeChanged();
 
   void includeFilterUpdated(const QString &);
   /// Saves the text of the exclude field, and shows a preview of it if the user is typing.
@@ -142,6 +145,8 @@ private:
 
   /// If the user changed the exclude field, and hasn't pressed Enter or left it since.
   bool editing_exclude_filter_ = false;
+  /// If the scroll bar is about to move because its range became smaller.
+  bool ignore_next_scroll_ = false;
 };  // class ConsoleWindow
 }  // namespace swri_console
 
