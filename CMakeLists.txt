@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.14.4)
 
 if(NOT CMAKE_CXX_STANDARD)
   set(CMAKE_CXX_STANDARD 17)
@@ -73,10 +73,12 @@ set(SRC_FILES
   src/rosout_log_loader.cpp
   src/ros_thread.cpp
   src/settings_keys.cpp
+  src/theme.cpp
   src/unix_signal_handler.cpp
 )
 
 qt_add_resources(RCC_SRCS resources/images.qrc)
+qt_add_resources(SRC_FILES resources/theme.qrc)
 qt_wrap_ui(SRC_FILES ${UI_FILES})
 qt_wrap_cpp(SRC_FILES ${HEADER_FILES})
 
@@ -150,6 +152,7 @@ if(BUILD_TESTING)
   swri_console_add_test(test_log_database)
   swri_console_add_test(test_ros_thread)
   swri_console_add_test(test_rosout_log_loader)
+  swri_console_add_test(test_theme)
 endif()
 
 ament_package()

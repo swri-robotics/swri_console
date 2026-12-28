@@ -29,22 +29,44 @@
 
 #include "swri_console/console_master.h"
 
+#include <QDebug>
 #include <QDialog>
+#include <QFontDatabase>
 #include <QFontDialog>
+#include <QFontInfo>
+#include <QGuiApplication>
 #include <QMetaType>
 #include <QSettings>
 #include <QString>
+#include <QStyleHints>
 #include <Qt>
+#include <QtGlobal>
 #include <QVariant>
 
 #include "swri_console/console_window.h"
 #include "swri_console/settings_keys.h"
+#include "swri_console/theme.h"
 
 namespace swri_console
 {
+namespace
+{
+/// Returns the font of the lists if the user hasn't selected one.  It's the desktop's
+/// default one with a fixed width, which the lines of the messages need to be aligned.
+QFont defaultFont()
+{
+  const QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+  if (QFontInfo(font).fixedPitch()) {
+    return font;
+  }
+  // Use the one that comes with swri_console if none is installed.
+  return QFont("Ubuntu Mono", QGuiApplication::font().pointSize());
+}
+}  // namespace
+
 ConsoleMaster::ConsoleMaster(int argc, char ** argv)
 : ros_thread_(argc, argv),
-  window_font_(QFont("Ubuntu Mono", 9))
+  window_font_(defaultFont())
 {
   // The RosThread takes advantage of queued connections when emitting log messages
   // to ensure that the messages are processed in the console window's event thread.
@@ -73,6 +95,17 @@ ConsoleMaster::ConsoleMaster(int argc, char ** argv)
   QObject::connect(
     &ros_thread_, &RosThread::connected,
     this, &ConsoleMaster::setConnected);
+
+  Theme::apply(Theme::savedMode());
+#if QT_VERSION >= 0x060500
+  QObject::connect(
+    QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged,
+    this, [this]() {
+      if (Theme::currentMode() == ThemeMode::System) {
+        applyTheme(ThemeMode::System);
+      }
+    });
+#endif
 }
 
 ConsoleMaster::~ConsoleMaster()
@@ -97,7 +130,7 @@ void ConsoleMaster::createNewWindow()
     this, [this, win]() {windows_.removeAll(win);});
 
   QSettings settings;
-  window_font_ = settings.value(SettingsKeys::FONT, QFont("Ubuntu Mono", 9)).value<QFont>();
+  window_font_ = settings.value(SettingsKeys::FONT, defaultFont()).value<QFont>();
   win->setFont(window_font_);
   QObject::connect(
     win, SIGNAL(createNewWindow()),
@@ -115,6 +148,10 @@ void ConsoleMaster::createNewWindow()
   QObject::connect(
     win, SIGNAL(selectFont()),
     this, SLOT(selectFont()));
+
+  QObject::connect(
+    win, &ConsoleWindow::selectTheme,
+    this, &ConsoleMaster::selectTheme);
 
   QObject::connect(
     win, SIGNAL(readBagFile()),
@@ -154,6 +191,20 @@ void ConsoleMaster::setConnected(bool connected)
   connected_ = connected;
   for (ConsoleWindow * win : windows_) {
     win->connected(connected);
+  }
+}
+
+void ConsoleMaster::selectTheme(ThemeMode mode)
+{
+  Theme::saveMode(mode);
+  applyTheme(mode);
+}
+
+void ConsoleMaster::applyTheme(ThemeMode mode)
+{
+  Theme::apply(mode);
+  for (ConsoleWindow * win : windows_) {
+    win->updateTheme();
   }
 }
 

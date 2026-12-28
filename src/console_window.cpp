@@ -31,6 +31,7 @@
 
 #include <QAbstractItemModel>
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QByteArray>
 #include <QChar>
@@ -53,7 +54,6 @@
 #include <QMessageBox>
 #include <QModelIndex>
 #include <QModelIndexList>
-#include <QPalette>
 #include <QRegularExpression>
 #include <QRegularExpressionMatch>
 #include <QScrollBar>
@@ -72,11 +72,13 @@
 #include <cstdio>
 #include <optional>
 #include <set>
+#include <utility>
 
 #include "swri_console/log_database.h"
 #include "swri_console/log_database_proxy_model.h"
 #include "swri_console/node_list_model.h"
 #include "swri_console/settings_keys.h"
+#include "swri_console/theme.h"
 
 namespace log_level_mask
 {
@@ -176,6 +178,19 @@ ConsoleWindow::ConsoleWindow(LogDatabase * db)
   QObject::connect(
     ui.action_MessageFormat, SIGNAL(triggered(bool)),
     this, SLOT(selectMessageFormat()));
+
+  auto * theme_group = new QActionGroup(this);
+  const std::pair<QAction *, ThemeMode> theme_actions[] = {
+    {ui.action_ThemeSystem, ThemeMode::System},
+    {ui.action_ThemeLight, ThemeMode::Light},
+    {ui.action_ThemeDark, ThemeMode::Dark}};
+  for (const auto & theme_action : theme_actions) {
+    theme_group->addAction(theme_action.first);
+    const ThemeMode mode = theme_action.second;
+    QObject::connect(
+      theme_action.first, &QAction::triggered,
+      this, [this, mode]() {Q_EMIT selectTheme(mode);});
+  }
 
   QObject::connect(
     ui.action_ColorizeLogs, SIGNAL(toggled(bool)),
@@ -690,31 +705,29 @@ void ConsoleWindow::updateCurrentIndex(function sF)
 }
 
 
+void ConsoleWindow::updateFilterLabel(QLabel * label, const QString & text, bool is_valid)
+{
+  if (is_valid) {
+    label->setText(text);
+  } else {
+    const QColor color = Theme::messageColors(Theme::isDark()).error;
+    label->setText("<font color='" + color.name() + "'>" + text + "</font>");
+  }
+}
+
 void ConsoleWindow::updateIncludeLabel()
 {
-  if (db_proxy_->isIncludeValid()) {
-    ui.includeLabel->setText("Include");
-  } else {
-    ui.includeLabel->setText("<font color='red'>Include</font>");
-  }
+  updateFilterLabel(ui.includeLabel, "Include", db_proxy_->isIncludeValid());
 }
 
 void ConsoleWindow::updateExcludeLabel()
 {
-  if (db_proxy_->isExcludeValid()) {
-    ui.excludeLabel->setText("Exclude");
-  } else {
-    ui.excludeLabel->setText("<font color='red'>Exclude</font>");
-  }
+  updateFilterLabel(ui.excludeLabel, "Exclude", db_proxy_->isExcludeValid());
 }
 
 void ConsoleWindow::updateHighlightLabel()
 {
-  if (db_proxy_->isHighlightValid()) {
-    ui.highlightLabel->setText("Highlight");
-  } else {
-    ui.highlightLabel->setText("<font color='red'>Highlight</font>");
-  }
+  updateFilterLabel(ui.highlightLabel, "Highlight", db_proxy_->isHighlightValid());
 }
 
 void ConsoleWindow::setFont(const QFont & font)
@@ -806,10 +819,10 @@ void ConsoleWindow::chooseButtonColor(const QString & key, QPushButton * widget)
   QColor color = QColorDialog::getColor(old_color, this);
   if (color.isValid()) {
     updateButtonColor(widget, color);
-    // Only colors that the user picked are saved.  The default ones depend on the
-    // current theme of the desktop.
+    // Only colors that the user picked are saved.  One that is readable in the light
+    // theme often isn't in the dark one, so each theme has its own.
     QSettings settings;
-    settings.setValue(key, color);
+    settings.setValue(SettingsKeys::forTheme(key, Theme::isDark()), color);
   }
 }
 
@@ -827,11 +840,8 @@ QColor ConsoleWindow::getButtonColor(const QPushButton * button) const
 
 void ConsoleWindow::updateButtonColor(QPushButton * widget, const QColor & color)
 {
-  QString s("background: #" +
-    QString(color.red() < 16 ? "0" : "") + QString::number(color.red(), 16) +
-    QString(color.green() < 16 ? "0" : "") + QString::number(color.green(), 16) +
-    QString(color.blue() < 16 ? "0" : "") + QString::number(color.blue(), 16) + ";");
-  widget->setStyleSheet(s);
+  // Without the selector, tooltips and dialogs of the button would have this color too.
+  widget->setStyleSheet("QPushButton { background: " + color.name() + "; }");
   widget->update();
 
   if (widget == ui.debugColorWidget) {
@@ -851,32 +861,34 @@ void ConsoleWindow::updateButtonColor(QPushButton * widget, const QColor & color
   }
 }
 
-void ConsoleWindow::loadColorButtonSetting(const QString & key, QPushButton * button)
+void ConsoleWindow::loadColorButtonSetting(
+  const QString & key, const QColor & default_color, QPushButton * button)
 {
-  QSettings settings;
-  QColor defaultColor;
-  // The color buttons don't have a default value set in the .ui file, so we need to
-  // supply defaults for them here in case the appropriate setting isn't found.
-  if (button == ui.debugColorWidget) {
-    // PlaceholderText is Qt's own "dimmed but still legible" text role, so
-    // it stays readable against the current theme's background without us
-    // having to hand-pick a gray that only works for one theme.
-    defaultColor = QApplication::palette().color(QPalette::PlaceholderText);
-  } else if (button == ui.infoColorWidget) {
-    defaultColor = QApplication::palette().color(QPalette::Text);
-  } else if (button == ui.warnColorWidget) {
-    defaultColor = QColor(255, 127, 0);
-  } else if (button == ui.errorColorWidget) {
-    defaultColor = Qt::red;
-  } else if (button == ui.fatalColorWidget) {
-    defaultColor = Qt::magenta;
-  } else if (button == ui.highlightColorWidget) {
-    // Highlight is the same role Qt uses for its own selection background,
-    // so it's already guaranteed to read well against the current theme.
-    defaultColor = QApplication::palette().color(QPalette::Highlight);
-  }
-  QColor color = settings.value(key, defaultColor).value<QColor>();
-  updateButtonColor(button, color);
+  const QSettings settings;
+  const QVariant color = settings.value(SettingsKeys::forTheme(key, Theme::isDark()));
+  updateButtonColor(button, color.isValid() ? color.value<QColor>() : default_color);
+}
+
+void ConsoleWindow::updateTheme()
+{
+  const MessageColors colors = Theme::messageColors(Theme::isDark());
+  loadColorButtonSetting(SettingsKeys::DEBUG_COLOR, colors.debug, ui.debugColorWidget);
+  loadColorButtonSetting(SettingsKeys::INFO_COLOR, colors.info, ui.infoColorWidget);
+  loadColorButtonSetting(SettingsKeys::WARN_COLOR, colors.warn, ui.warnColorWidget);
+  loadColorButtonSetting(SettingsKeys::ERROR_COLOR, colors.error, ui.errorColorWidget);
+  loadColorButtonSetting(SettingsKeys::FATAL_COLOR, colors.fatal, ui.fatalColorWidget);
+  loadColorButtonSetting(
+    SettingsKeys::HIGHLIGHT_COLOR, colors.highlight, ui.highlightColorWidget);
+  db_proxy_->setExcludePreviewColor(colors.exclude_preview);
+
+  updateIncludeLabel();
+  updateExcludeLabel();
+  updateHighlightLabel();
+
+  const ThemeMode mode = Theme::currentMode();
+  ui.action_ThemeSystem->setChecked(mode == ThemeMode::System);
+  ui.action_ThemeLight->setChecked(mode == ThemeMode::Light);
+  ui.action_ThemeDark->setChecked(mode == ThemeMode::Dark);
 }
 
 void ConsoleWindow::toggleAlternateRowColors(bool checked)
@@ -917,13 +929,7 @@ void ConsoleWindow::loadSettings()
   ui.checkFatal->setChecked(showFatal);
   setSeverityFilter();
 
-  // Load button colors.
-  loadColorButtonSetting(SettingsKeys::DEBUG_COLOR, ui.debugColorWidget);
-  loadColorButtonSetting(SettingsKeys::INFO_COLOR, ui.infoColorWidget);
-  loadColorButtonSetting(SettingsKeys::WARN_COLOR, ui.warnColorWidget);
-  loadColorButtonSetting(SettingsKeys::ERROR_COLOR, ui.errorColorWidget);
-  loadColorButtonSetting(SettingsKeys::FATAL_COLOR, ui.fatalColorWidget);
-  loadColorButtonSetting(SettingsKeys::HIGHLIGHT_COLOR, ui.highlightColorWidget);
+  updateTheme();
 
   QVariantMap nodeColors = settings.value(SettingsKeys::NODE_COLORS).toMap();
   for (auto it = nodeColors.constBegin(); it != nodeColors.constEnd(); ++it) {

@@ -32,6 +32,7 @@
 
 #include <QColor>
 #include <QFont>
+#include <QLabel>
 #include <QMainWindow>
 #include <QModelIndexList>
 #include <QObject>
@@ -43,6 +44,7 @@
 #include <string>
 
 #include "swri_console/node_click_handler.h"
+#include "swri_console/theme.h"
 #include "ui_console_window.h"  // NOLINT(build/include_subdir)
 
 namespace swri_console
@@ -66,6 +68,7 @@ Q_SIGNALS:
   void readLogFile();
   void readLogDirectory();
   void selectFont();
+  void selectTheme(ThemeMode mode);
 
 public Q_SLOTS:
   void clearAll();
@@ -101,6 +104,8 @@ public Q_SLOTS:
   void updateHighlightLabel();
 
   void setFont(const QFont & font);
+  /// Updates everything that depends on the theme, after it was changed.
+  void updateTheme();
   void selectMessageFormat();
 
   void setDebugColor();
@@ -137,7 +142,10 @@ private:
       element->setChecked(val);
     }
   }
-  void loadColorButtonSetting(const QString & key, QPushButton * button);
+  /// Loads a color that the user picked for the current theme, or uses the default one.
+  void loadColorButtonSetting(
+    const QString & key, const QColor & default_color, QPushButton * button);
+  void updateFilterLabel(QLabel * label, const QString & text, bool is_valid);
   void loadSettings();
 
 

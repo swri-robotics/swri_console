@@ -46,15 +46,21 @@ const QString SettingsKeys::SHOW_ERROR = "Severity/ShowError";
 const QString SettingsKeys::SHOW_FATAL = "Severity/ShowFatal";
 const QString SettingsKeys::FOLLOW_NEWEST = "UI/FollowNewest";
 const QString SettingsKeys::FONT = "UI/Font";
-const QString SettingsKeys::DEBUG_COLOR = "Colors/DebugColor";
-const QString SettingsKeys::INFO_COLOR = "Colors/InfoColor";
-const QString SettingsKeys::WARN_COLOR = "Colors/WarnColor";
-const QString SettingsKeys::ERROR_COLOR = "Colors/ErrorColor";
-const QString SettingsKeys::FATAL_COLOR = "Colors/FatalColor";
+const QString SettingsKeys::DEBUG_COLOR = "DebugColor";
+const QString SettingsKeys::INFO_COLOR = "InfoColor";
+const QString SettingsKeys::WARN_COLOR = "WarnColor";
+const QString SettingsKeys::ERROR_COLOR = "ErrorColor";
+const QString SettingsKeys::FATAL_COLOR = "FatalColor";
 const QString SettingsKeys::COLORIZE_LOGS = "Colors/ColorizeLogs";
 const QString SettingsKeys::ALTERNATE_LOG_ROW_COLORS = "Logs/AlternateRowColors";
 const QString SettingsKeys::OUTPUT_FORMAT = "UI/OutputFormat";
 const QString SettingsKeys::HIGHLIGHT_FILTER = "Filters/HighlightFilter";
-const QString SettingsKeys::HIGHLIGHT_COLOR = "Colors/HighlightColor";
+const QString SettingsKeys::HIGHLIGHT_COLOR = "HighlightColor";
 const QString SettingsKeys::NODE_COLORS = "Colors/NodeColors";
+const QString SettingsKeys::THEME = "UI/Theme";
+
+QString SettingsKeys::forTheme(const QString & key, bool dark)
+{
+  return (dark ? "Colors/Dark/" : "Colors/Light/") + key;
+}
 }  // namespace swri_console
