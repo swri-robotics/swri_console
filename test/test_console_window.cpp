@@ -38,6 +38,7 @@
 #include <QDateTime>
 #include <QInputDialog>
 #include <QItemSelectionModel>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListView>
 #include <QModelIndex>
@@ -218,6 +219,12 @@ protected:
   {
     const QScrollBar * scroll_bar = messages_->verticalScrollBar();
     return scroll_bar->value() == scroll_bar->maximum();
+  }
+
+  /// Returns if a filter's label is red, because the filter isn't valid.
+  bool isMarkedInvalid(const char * label)
+  {
+    return find<QLabel>(label)->text().contains("red");
   }
 
   /// Clicks a button of the search, and returns the text of the row that it finds.
@@ -677,6 +684,84 @@ TEST_F(ConsoleWindowTest, CopiesTheDetailsOfEachMessageOnce)
   window_->copyExtendedLogs();
   copied = QApplication::clipboard()->text();
   EXPECT_EQ(1, copied.count("Message: "));
+}
+
+TEST_F(ConsoleWindowTest, KeepsTheLastValidIncludeFilter)
+{
+  addMenu();
+  find<QAction>("action_RegularExpressions")->setChecked(true);
+  auto * include = find<QLineEdit>("includeText");
+  include->setFocus();
+  QTest::keyClicks(include, "am");
+  EXPECT_EQ((Messages{"spam", "ham"}), shownMessages());
+  EXPECT_FALSE(isMarkedInvalid("includeLabel"));
+
+  // This used to hide every message until the last character.
+  QTest::keyClicks(include, "$(");
+  EXPECT_EQ((Messages{"spam", "ham"}), shownMessages());
+  EXPECT_TRUE(isMarkedInvalid("includeLabel"));
+  addMessage("talker", "clam");
+  addMessage("talker", "toast");
+  EXPECT_EQ((Messages{"spam", "ham", "clam"}), shownMessages());
+
+  include->setText("^(h|c)");
+  EXPECT_EQ((Messages{"ham", "clam"}), shownMessages());
+  EXPECT_FALSE(isMarkedInvalid("includeLabel"));
+  include->clear();
+  EXPECT_EQ(5u, shownMessages().size());
+}
+
+TEST_F(ConsoleWindowTest, KeepsTheLastValidExcludeFilter)
+{
+  addMenu();
+  find<QAction>("action_RegularExpressions")->setChecked(true);
+  auto * exclude = find<QLineEdit>("excludeText");
+  exclude->setFocus();
+  // The preview works in the same way as the filter.
+  QTest::keyClicks(exclude, "spam");
+  EXPECT_EQ(Messages{"spam"}, highlightedMessages());
+  QTest::keyClicks(exclude, "|(");
+  EXPECT_TRUE(isMarkedInvalid("excludeLabel"));
+  EXPECT_FALSE(highlightedMessages().empty());
+
+  exclude->clear();
+  QTest::keyClicks(exclude, "spam");
+  QTest::keyClick(exclude, Qt::Key_Return);
+  EXPECT_EQ((Messages{"eggs", "ham"}), shownMessages());
+  QTest::keyClicks(exclude, "(");
+  QTest::keyClick(exclude, Qt::Key_Return);
+  EXPECT_EQ((Messages{"eggs", "ham"}), shownMessages());
+  EXPECT_TRUE(isMarkedInvalid("excludeLabel"));
+  exclude->setText("(eggs)");
+  QTest::keyClick(exclude, Qt::Key_Return);
+  EXPECT_EQ((Messages{"spam", "ham"}), shownMessages());
+  EXPECT_FALSE(isMarkedInvalid("excludeLabel"));
+}
+
+TEST_F(ConsoleWindowTest, KeepsTheLastValidHighlightFilter)
+{
+  addMenu();
+  find<QAction>("action_RegularExpressions")->setChecked(true);
+  auto * highlight = find<QLineEdit>("highlightText");
+  highlight->setText("eggs");
+  EXPECT_EQ(Messages{"eggs"}, highlightedMessages());
+  highlight->setText("eggs(");
+  EXPECT_EQ(Messages{"eggs"}, highlightedMessages());
+  EXPECT_TRUE(isMarkedInvalid("highlightLabel"));
+  highlight->setText("(ham)");
+  EXPECT_EQ((Messages{"ham"}), highlightedMessages());
+  EXPECT_FALSE(isMarkedInvalid("highlightLabel"));
+}
+
+TEST_F(ConsoleWindowTest, ShowsEveryMessageIfTheSavedFilterIsInvalid)
+{
+  find<QAction>("action_RegularExpressions")->setChecked(true);
+  find<QLineEdit>("includeText")->setText("a (b");
+  openWindow();
+  addMenu();
+  EXPECT_EQ("a (b", find<QLineEdit>("includeText")->text().toStdString());
+  EXPECT_TRUE(isMarkedInvalid("includeLabel"));
+  EXPECT_EQ(3u, shownMessages().size());
 }
 
 int main(int argc, char ** argv)

@@ -47,7 +47,7 @@
 #include <QVariantMap>
 
 #include <algorithm>
-#include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -70,6 +70,16 @@ QColor ContrastingForeground(const QColor & background)
     0.587 * background.green() +
     0.114 * background.blue()) / 255.0;
   return luminance > 0.5 ? QColor(Qt::black) : QColor(Qt::white);
+}
+
+constexpr int64_t NANOSECONDS_PER_SECOND = 1000000000;
+
+// Returns the milliseconds after the last whole second.  A double can't store
+// most fractions of a second exactly, so calculating them from seconds() is
+// often one too low.
+int millisecondsOf(int64_t nanoseconds)
+{
+  return static_cast<int>(nanoseconds % NANOSECONDS_PER_SECOND / 1000000);
 }
 }  // namespace
 
@@ -243,6 +253,23 @@ void LogDatabaseProxyModel::setExcludeFilters(
 }
 
 
+void LogDatabaseProxyModel::RegexpFilter::setPattern(const QString & pattern)
+{
+  const QRegularExpression new_regexp(pattern);
+  is_valid = new_regexp.isValid();
+  if (is_valid) {
+    regexp = new_regexp;
+  }
+}
+
+bool LogDatabaseProxyModel::RegexpFilter::matches(const LogEntry & item) const
+{
+  // For multi-line messages, we join the lines together with a
+  // space to make it easy for users to use filters that spread
+  // across the new lines.
+  return regexp.match(item.text.join(" ")).hasMatch();
+}
+
 void LogDatabaseProxyModel::setIncludeRegexpPattern(const QString & pattern)
 {
   include_regexp_.setPattern(pattern);
@@ -317,7 +344,7 @@ void LogDatabaseProxyModel::setHighlightColor(const QColor & highlight_color)
 
 bool LogDatabaseProxyModel::isHighlightValid() const
 {
-  if (use_regular_expressions_ && !highlight_regexp_.isValid()) {
+  if (use_regular_expressions_ && !highlight_regexp_.is_valid) {
     return false;
   }
   return true;
@@ -405,7 +432,7 @@ int LogDatabaseProxyModel::rowCount(const QModelIndex & parent) const
 
 bool LogDatabaseProxyModel::isIncludeValid() const
 {
-  if (use_regular_expressions_ && !include_regexp_.isValid()) {
+  if (use_regular_expressions_ && !include_regexp_.is_valid) {
     return false;
   }
   return true;
@@ -413,10 +440,10 @@ bool LogDatabaseProxyModel::isIncludeValid() const
 
 bool LogDatabaseProxyModel::isExcludeValid() const
 {
-  if (use_regular_expressions_ && !exclude_regexp_.isValid()) {
+  if (use_regular_expressions_ && !exclude_regexp_.is_valid) {
     return false;
   }
-  if (use_regular_expressions_ && !exclude_preview_regexp_.isValid()) {
+  if (use_regular_expressions_ && !exclude_preview_regexp_.is_valid) {
     return false;
   }
   return true;
@@ -458,6 +485,22 @@ size_t LogDatabaseProxyModel::logIndex(const QModelIndex & index) const
   return msg_mapping_.at(index.row()).log_index;
 }
 
+QString LogDatabaseProxyModel::details(const LogEntry & item)
+{
+  return QString(
+    "Timestamp: %1\n"
+    "Node: %2\n"
+    "Function: %3\n"
+    "File: %4\n"
+    "Line: %5\n")
+         .arg(
+    QString::number(item.stamp.seconds(), 'f', 6),
+    QString::fromStdString(item.node),
+    QString::fromStdString(item.function),
+    QString::fromStdString(item.file),
+    QString::number(item.line));
+}
+
 QVariant LogDatabaseProxyModel::data(
   const QModelIndex & index, int role) const
 {
@@ -474,8 +517,8 @@ QVariant LogDatabaseProxyModel::data(
       }
       return QVariant();
     case Qt::BackgroundRole:
-      if (!exclude_preview_term_.isEmpty() || !exclude_preview_regexp_.pattern().isEmpty() ||
-        !highlight_strings_.isEmpty() || !highlight_regexp_.pattern().isEmpty() ||
+      if (!exclude_preview_term_.isEmpty() || !exclude_preview_regexp_.isEmpty() ||
+        !highlight_strings_.isEmpty() || !highlight_regexp_.isEmpty() ||
         !node_colors_.empty())
       {
         break;
@@ -592,49 +635,11 @@ QVariant LogDatabaseProxyModel::data(
         return QVariant(info_color_);
     }
   } else if (role == Qt::ToolTipRole) {
-    char buffer[4096];
-    snprintf(
-      buffer, sizeof(buffer),
-      "<p style='white-space:pre'>"
-      "Timestamp: %f\n"
-      "Seq: %d\n"
-      "Node: %s\n"
-      "Function: %s\n"
-      "File: %s\n"
-      "Line: %d\n"
-      "\n",
-      item.stamp.seconds(),
-      item.seq,
-      item.node.c_str(),
-      item.function.c_str(),
-      item.file.c_str(),
-      item.line);
-
-    QString text = (QString(buffer) +
-      item.text.join("\n") +
-      QString("</p>"));
-
-    return QVariant(text);
+    // Qt shows this as HTML, because it starts with a tag.
+    const QString text = details(item) + "\n" + item.text.join("\n");
+    return QVariant("<p style='white-space:pre'>" + text.toHtmlEscaped() + "</p>");
   } else if (role == LogDatabaseProxyModel::ExtendedLogRole) {
-    char buffer[4096];
-    snprintf(
-      buffer, sizeof(buffer),
-      "Timestamp: %f\n"
-      "Node: %s\n"
-      "Function: %s\n"
-      "File: %s\n"
-      "Line: %d\n"
-      "Message: ",
-      item.stamp.seconds(),
-      item.node.c_str(),
-      item.function.c_str(),
-      item.file.c_str(),
-      item.line);
-
-    QString text = (QString(buffer) +
-      item.text.join("\n"));
-
-    return QVariant(text);
+    return QVariant(details(item) + "Message: " + item.text.join("\n"));
   }
 
   return QVariant();
@@ -794,13 +799,9 @@ bool LogDatabaseProxyModel::acceptLogEntry(const LogEntry & item)
   }
 
   if (use_regular_expressions_) {
-    // For multi-line messages, we join the lines together with a
-    // space to make it easy for users to use filters that spread
-    // across the new lines.
-
     // Don't let an empty regexp filter out everything
-    return exclude_regexp_.pattern().isEmpty() ||
-           !exclude_regexp_.match(item.text.join(" ")).hasMatch();
+    return exclude_regexp_.isEmpty() ||
+           !exclude_regexp_.matches(item);
   } else {
     for (int i = 0; i < exclude_strings_.size(); i++) {
       if (item.text.join(" ").contains(exclude_strings_[i], Qt::CaseInsensitive)) {
@@ -818,8 +819,8 @@ bool LogDatabaseProxyModel::acceptLogEntry(const LogEntry & item)
 bool LogDatabaseProxyModel::matchesExcludePreview(const LogEntry & item) const
 {
   if (use_regular_expressions_) {
-    return !exclude_preview_regexp_.pattern().isEmpty() &&
-           exclude_preview_regexp_.match(item.text.join(" ")).hasMatch();
+    return !exclude_preview_regexp_.isEmpty() &&
+           exclude_preview_regexp_.matches(item);
   }
 
   return !exclude_preview_term_.isEmpty() &&
@@ -832,8 +833,8 @@ bool LogDatabaseProxyModel::matchesExcludePreview(const LogEntry & item) const
 bool LogDatabaseProxyModel::matchesHighlight(const LogEntry & item) const
 {
   if (use_regular_expressions_) {
-    return !highlight_regexp_.pattern().isEmpty() &&
-           highlight_regexp_.match(item.text.join(" ")).hasMatch();
+    return !highlight_regexp_.isEmpty() &&
+           highlight_regexp_.matches(item);
   }
 
   for (int i = 0; i < highlight_strings_.size(); i++) {
@@ -854,9 +855,8 @@ void LogDatabaseProxyModel::formatTimestamp(
   if (display_absolute_time_) {
     if (human_readable_time_) {
       char date_str[sizeof("yyyy-mm-dd hh:mm:ss")] = {};
-      const time_t time = static_cast<time_t>(stamp.seconds());
-      int32_t milliseconds = static_cast<int>(1000.0 *
-        (stamp.seconds() - std::floor(stamp.seconds())));
+      const time_t time = static_cast<time_t>(stamp.nanoseconds() / NANOSECONDS_PER_SECOND);
+      const int milliseconds = millisecondsOf(stamp.nanoseconds());
       std::strftime(
         date_str,
         sizeof(date_str),
@@ -868,13 +868,14 @@ void LogDatabaseProxyModel::formatTimestamp(
     }
   } else {
     // Messages without a real time can be before the first one.
-    rclcpp::Duration t = std::max(stamp, db_->minTime()) - db_->minTime();
+    const int64_t nanoseconds =
+      (std::max(stamp, db_->minTime()) - db_->minTime()).nanoseconds();
 
-    int32_t secs = t.seconds();
+    const int secs = static_cast<int>(nanoseconds / NANOSECONDS_PER_SECOND);
     int hours = secs / 60 / 60;
     int minutes = (secs / 60) % 60;
     int seconds = (secs % 60);
-    int milliseconds = static_cast<int>(1000.0 * (t.seconds() - static_cast<double>(secs)));
+    const int milliseconds = millisecondsOf(nanoseconds);
 
     snprintf(buf, size, "%d:%02d:%02d:%03d", hours, minutes, seconds, milliseconds);
   }
@@ -999,7 +1000,7 @@ QString LogDatabaseProxyModel::substituteTokens(
 bool LogDatabaseProxyModel::testIncludeFilter(const LogEntry & item)
 {
   if (use_regular_expressions_) {
-    return include_regexp_.match(item.text.join(" ")).hasMatch();
+    return include_regexp_.matches(item);
   } else {
     if (include_strings_.empty()) {
       return true;

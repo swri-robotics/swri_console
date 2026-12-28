@@ -56,7 +56,6 @@ struct LogEntry
   std::string function;
   uint32_t line;
   QStringList text;
-  uint32_t seq;
 
   void setLogLvl(uint8_t ros_log_lvl)
   {

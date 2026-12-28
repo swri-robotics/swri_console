@@ -30,8 +30,13 @@
 #include <gtest/gtest.h>
 #include <QApplication>
 #include <QChar>
+#include <QLatin1Char>
 #include <QModelIndex>
+#include <QSettings>
 #include <QString>
+#include <Qt>
+#include <QTemporaryDir>
+#include <QTextDocument>
 #include <QVariant>
 
 #include <initializer_list>
@@ -164,10 +169,84 @@ TEST(LogDatabaseProxyModel, ShowsRelativeTimesWithMessagesWithoutOne)
   EXPECT_EQ((std::vector<std::string>{"0:00:00:000", "0:00:00:000"}), relativeTimes({0, -5}));
 }
 
+TEST(LogDatabaseProxyModel, ShowsEveryMillisecond)
+{
+  swri_console::LogDatabase database;
+  swri_console::LogDatabaseProxyModel model(&database);
+  model.setNodeFilter({"talker"});
+  model.setSeverityFilter(0xff);
+  model.setHumanReadableTime(true);
+  addMessage(database, 1700000000);
+  for (uint32_t i = 0; i < 1000; i++) {
+    addMessage(database, 1700000007, i * 1000000);
+  }
+  // Times are rounded down.
+  addMessage(database, 1700000007, 999999999);
+  ASSERT_EQ(1002, model.rowCount(QModelIndex()));
+
+  for (const bool is_absolute : {false, true}) {
+    SCOPED_TRACE(is_absolute);
+    model.setAbsoluteTime(is_absolute);
+    int wrong_count = 0;
+    for (int i = 0; i <= 1000; i++) {
+      // The milliseconds are after the last colon of the header.
+      const QString shown =
+        model.index(i + 1).data().toString().section(" [", 0, 0).section(':', -2);
+      const int milliseconds = i < 1000 ? i : 999;
+      const QString seconds = is_absolute ? "27" : "07";
+      if (shown != seconds + QString(":%1").arg(milliseconds, 3, 10, QLatin1Char('0'))) {
+        wrong_count++;
+      }
+    }
+    EXPECT_EQ(0, wrong_count);
+  }
+}
+
+TEST(LogDatabaseProxyModel, ShowsTheDetailsOfMessages)
+{
+  swri_console::LogDatabase database;
+  swri_console::LogDatabaseProxyModel model(&database);
+  // These would all be changed if they were shown as HTML or used as a format.
+  auto log = std::make_shared<Log>();
+  log->name = "<b>talker</b>";
+  log->level = Log::ERROR;
+  log->stamp.sec = 1700000000;
+  log->stamp.nanosec = 250000000;
+  log->function = "operator<<";
+  log->file = "%1 %s &amp;.cpp";
+  log->line = 42;
+  log->msg = "std::vector<int> failed\n  a < b && c > d";
+  model.setNodeFilter({log->name});
+  model.setSeverityFilter(0xff);
+  database.queueMessage(log);
+  database.processQueue();
+  ASSERT_EQ(2, model.rowCount(QModelIndex()));
+
+  const std::string details =
+    "Timestamp: 1700000000.250000\n"
+    "Node: <b>talker</b>\n"
+    "Function: operator<<\n"
+    "File: %1 %s &amp;.cpp\n"
+    "Line: 42\n";
+  QTextDocument tooltip;
+  tooltip.setHtml(model.index(1).data(Qt::ToolTipRole).toString());
+  EXPECT_EQ(details + "\n" + log->msg, tooltip.toPlainText().toStdString());
+  EXPECT_EQ(
+    details + "Message: " + log->msg,
+    model.index(1).data(swri_console::LogDatabaseProxyModel::ExtendedLogRole)
+    .toString().toStdString());
+}
+
 int main(int argc, char ** argv)
 {
   testing::InitGoogleTest(&argc, argv);
   // LogDatabaseProxyModel gets its default colors from the palette.
   QApplication app(argc, argv);
+  // Don't use or change the settings of the user who runs the tests.
+  const QTemporaryDir directory;
+  QSettings::setDefaultFormat(QSettings::IniFormat);
+  QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, directory.path());
+  QApplication::setOrganizationName("swri_console_test");
+  QApplication::setApplicationName("swri_console_test");
   return RUN_ALL_TESTS();
 }
