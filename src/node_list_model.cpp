@@ -49,6 +49,8 @@ NodeListModel::NodeListModel(LogDatabase * db)
   QObject::connect(
     db_, SIGNAL(messagesAdded()),
     this, SLOT(handleMessagesAdded()));
+  // The database can already have messages, and more might never arrive.
+  handleMessagesAdded();
 }
 
 int NodeListModel::rowCount(const QModelIndex & parent) const

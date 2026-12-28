@@ -32,12 +32,14 @@
 #include <QAction>
 #include <QApplication>
 #include <QByteArray>
+#include <QCheckBox>
 #include <QDateTime>
 #include <QInputDialog>
 #include <QLineEdit>
 #include <QListView>
 #include <QModelIndex>
 #include <QObject>
+#include <QScrollBar>
 #include <QSettings>
 #include <QString>
 #include <Qt>
@@ -49,6 +51,7 @@
 #include <QWidget>
 
 #include <cstddef>
+#include <functional>
 #include <initializer_list>
 #include <memory>
 #include <string>
@@ -59,6 +62,7 @@
 
 #include "swri_console/console_window.h"
 #include "swri_console/log_database.h"
+#include "swri_console/settings_keys.h"
 
 namespace
 {
@@ -159,6 +163,56 @@ protected:
       addMessage("talker", text);
     }
     nodes_->selectAll();
+  }
+
+  /// Adds more messages than fit in the window from two nodes, and selects both.
+  void fillWindow()
+  {
+    for (int i = 0; i < 150; i++) {
+      addMessage(i % 3 == 0 ? "listener" : "talker", "message " + std::to_string(i));
+    }
+    nodes_->selectAll();
+    shownRows();
+    ASSERT_GT(messages_->verticalScrollBar()->maximum(), 10);
+  }
+
+  /// Changes everything that changes which messages are shown, and calls a function each time.
+  void changeFilters(const std::function<void()> & check)
+  {
+    const std::vector<std::pair<const char *, std::function<void()>>> changes = {
+      {"include", [this]() {find<QLineEdit>("includeText")->setText("message");}},
+      {"exclude", [this]() {find<QLineEdit>("excludeText")->setText("9");}},
+      {"regular expressions", [this]() {
+          find<QAction>("action_RegularExpressions")->toggle();
+        }},
+      {"severity", [this]() {find<QCheckBox>("checkDebug")->toggle();}},
+      {"one node", [this]() {selectNode(1);}},
+      {"both nodes", [this]() {nodes_->selectAll();}},
+      {"no messages", [this]() {find<QLineEdit>("includeText")->setText("nothing");}},
+      {"all messages", [this]() {find<QLineEdit>("includeText")->clear();}},
+    };
+    for (const auto & change : changes) {
+      SCOPED_TRACE(change.first);
+      change.second();
+      shownRows();
+      check();
+    }
+  }
+
+  bool isFollowing()
+  {
+    const bool is_checked = find<QCheckBox>("checkFollowNewest")->isChecked();
+    // The setting is also saved each time.
+    const QSettings settings;
+    EXPECT_EQ(
+      is_checked, settings.value(swri_console::SettingsKeys::FOLLOW_NEWEST, true).toBool());
+    return is_checked;
+  }
+
+  bool isAtEnd()
+  {
+    const QScrollBar * scroll_bar = messages_->verticalScrollBar();
+    return scroll_bar->value() == scroll_bar->maximum();
   }
 
   /// Answers the dialog for the format of the messages.
@@ -377,6 +431,89 @@ TEST_F(ConsoleWindowTest, SupportsTheFormatsOfRos)
     enterFormat(&format.first);
     EXPECT_EQ(format.second, shownRows());
   }
+}
+
+TEST_F(ConsoleWindowTest, FollowsTheNewestMessagesIfTheUserScrollsToTheEnd)
+{
+  fillWindow();
+  find<QCheckBox>("checkFollowNewest")->setChecked(true);
+  QScrollBar * scroll_bar = messages_->verticalScrollBar();
+
+  scroll_bar->setValue(scroll_bar->maximum() / 2);
+  EXPECT_FALSE(isFollowing());
+  scroll_bar->setValue(scroll_bar->maximum());
+  EXPECT_TRUE(isFollowing());
+
+  QTest::keyClick(messages_, Qt::Key_Home);
+  EXPECT_FALSE(isFollowing());
+  addMessage("talker", "new");
+  EXPECT_FALSE(isAtEnd());
+  QTest::keyClick(messages_, Qt::Key_End);
+  EXPECT_TRUE(isFollowing());
+  addMessage("talker", "newer");
+  EXPECT_TRUE(isAtEnd());
+}
+
+TEST_F(ConsoleWindowTest, DoesNotStartFollowingWhenAFilterChanges)
+{
+  fillWindow();
+  QScrollBar * scroll_bar = messages_->verticalScrollBar();
+  scroll_bar->setValue(scroll_bar->maximum() / 2);
+  ASSERT_FALSE(isFollowing());
+  changeFilters(
+    [&]() {
+      EXPECT_FALSE(isFollowing());
+      // The list only moves when it's emptied if it isn't at the start.
+      scroll_bar->setValue(scroll_bar->maximum() / 2);
+    });
+
+  window_->clearMessages();
+  shownRows();
+  EXPECT_FALSE(isFollowing());
+  openWindow();
+  EXPECT_FALSE(isFollowing());
+}
+
+TEST_F(ConsoleWindowTest, DoesNotStartFollowingWhenTheWindowIsResized)
+{
+  fillWindow();
+  QScrollBar * scroll_bar = messages_->verticalScrollBar();
+  scroll_bar->setValue(scroll_bar->maximum() - 1);
+  ASSERT_FALSE(isFollowing());
+  const int maximum = scroll_bar->maximum();
+  window_->resize(window_->width(), window_->height() + 200);
+  QTest::qWait(50);
+  ASSERT_LT(scroll_bar->maximum(), maximum);
+  EXPECT_FALSE(isFollowing());
+
+  // The next change is from the user again.
+  scroll_bar->setValue(0);
+  scroll_bar->setValue(scroll_bar->maximum());
+  EXPECT_TRUE(isFollowing());
+}
+
+TEST_F(ConsoleWindowTest, KeepsFollowingTheNewestMessagesAfterAFilterChanges)
+{
+  fillWindow();
+  find<QCheckBox>("checkFollowNewest")->setChecked(true);
+  changeFilters(
+    [this]() {
+      EXPECT_TRUE(isFollowing());
+      EXPECT_TRUE(isAtEnd());
+    });
+}
+
+TEST_F(ConsoleWindowTest, ListsTheNodesOfEarlierMessages)
+{
+  addMessage("talker", "text");
+  addMessage("listener", "more text");
+  // No other message arrives after the window is opened.
+  openWindow();
+  ASSERT_EQ(2, nodes_->model()->rowCount(QModelIndex()));
+  EXPECT_EQ("listener (1)", nodes_->model()->index(0, 0).data().toString().toStdString());
+  EXPECT_EQ("talker (1)", nodes_->model()->index(1, 0).data().toString().toStdString());
+  selectNode(1);
+  EXPECT_EQ(Messages{"text"}, shownMessages());
 }
 
 int main(int argc, char ** argv)

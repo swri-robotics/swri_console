@@ -119,6 +119,43 @@ TEST(LogDatabase, StartsAtTheEarliestRealTime)
   EXPECT_EQ(200, database.minTime().seconds());
 }
 
+TEST(LogDatabase, StartsAgainAfterItIsCleared)
+{
+  swri_console::LogDatabase database;
+  addMessage(database, 100);
+  database.clear();
+  EXPECT_TRUE(database.log().empty());
+  EXPECT_TRUE(database.messageCounts().empty());
+  addMessage(database, 300);
+  addMessage(database, 200);
+  EXPECT_EQ(200, database.minTime().seconds());
+}
+
+TEST(LogDatabase, ClearsMessagesThatAreNotProcessedYet)
+{
+  swri_console::LogDatabase database;
+  database.queueMessage(std::make_shared<Log>());
+  database.clear();
+  database.processQueue();
+  EXPECT_TRUE(database.log().empty());
+  EXPECT_TRUE(database.messageCounts().empty());
+}
+
+TEST(LogDatabaseProxyModel, ShowsRelativeTimesAfterTheDatabaseIsCleared)
+{
+  swri_console::LogDatabase database;
+  swri_console::LogDatabaseProxyModel model(&database);
+  model.setNodeFilter({"talker"});
+  model.setSeverityFilter(0xff);
+  addMessage(database, 1000);
+  database.clear();
+  addMessage(database, 1700000000);
+  addMessage(database, 1700000001);
+  ASSERT_EQ(2, model.rowCount(QModelIndex()));
+  EXPECT_EQ("0:00:00:000", model.index(0).data().toString().section(' ', 1, 1).toStdString());
+  EXPECT_EQ("0:00:01:000", model.index(1).data().toString().section(' ', 1, 1).toStdString());
+}
+
 TEST(LogDatabaseProxyModel, ShowsRelativeTimesWithMessagesWithoutOne)
 {
   const std::vector<std::string> expected = {

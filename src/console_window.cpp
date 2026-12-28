@@ -255,6 +255,9 @@ ConsoleWindow::ConsoleWindow(LogDatabase * db)
   QObject::connect(
     ui.messageList->verticalScrollBar(), SIGNAL(valueChanged(int)),
     this, SLOT(userScrolled(int)));
+  QObject::connect(
+    ui.messageList->verticalScrollBar(), &QScrollBar::rangeChanged,
+    this, &ConsoleWindow::scrollRangeChanged);
 
   QObject::connect(
     ui.includeText, SIGNAL(textChanged(const QString&)),
@@ -435,8 +438,21 @@ void ConsoleWindow::showLogContextMenu(const QPoint & point)
   contextMenu.exec(ui.messageList->mapToGlobal(point));
 }
 
+void ConsoleWindow::scrollRangeChanged()
+{
+  // Changing a filter empties the list for a moment.  The scroll bar emits this signal
+  // first, and then moves to its new maximum, which isn't the user scrolling to the end.
+  const QScrollBar * scroll_bar = ui.messageList->verticalScrollBar();
+  ignore_next_scroll_ = scroll_bar->value() > scroll_bar->maximum();
+}
+
 void ConsoleWindow::userScrolled(int value)
 {
+  if (ignore_next_scroll_) {
+    ignore_next_scroll_ = false;
+    return;
+  }
+
   if (value != ui.messageList->verticalScrollBar()->maximum()) {
     ui.checkFollowNewest->setChecked(false);
   } else {

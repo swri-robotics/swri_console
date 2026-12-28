@@ -36,16 +36,26 @@
 
 namespace swri_console
 {
+namespace
+{
+/// Returns the earliest time before there are any messages, which is later than any real one.
+rclcpp::Time initialMinTime()
+{
+  return rclcpp::Time(std::numeric_limits<rcl_time_point_value_t>::max());
+}
+}  // namespace
+
 LogDatabase::LogDatabase()
-: min_time_(rclcpp::Time(std::numeric_limits<rcl_time_point_value_t>::max()))
+: min_time_(initialMinTime())
 {
 }
 
 void LogDatabase::clear()
 {
-  std::map<std::string, size_t>::iterator iter;
   msg_counts_.clear();
   log_.clear();
+  new_msgs_.clear();
+  min_time_ = initialMinTime();
   Q_EMIT databaseCleared();
 }
 

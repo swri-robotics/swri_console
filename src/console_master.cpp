@@ -34,6 +34,7 @@
 #include <QMetaType>
 #include <QSettings>
 #include <QString>
+#include <Qt>
 #include <QVariant>
 
 #include "swri_console/console_window.h"
@@ -43,7 +44,6 @@ namespace swri_console
 {
 ConsoleMaster::ConsoleMaster(int argc, char ** argv)
 : ros_thread_(argc, argv),
-  connected_(false),
   window_font_(QFont("Ubuntu Mono", 9))
 {
   // The RosThread takes advantage of queued connections when emitting log messages
@@ -69,18 +69,32 @@ ConsoleMaster::ConsoleMaster(int argc, char ** argv)
   QObject::connect(
     &log_reader_, SIGNAL(finishedReading()),
     &db_, SLOT(processQueue()));
+
+  QObject::connect(
+    &ros_thread_, &RosThread::connected,
+    this, &ConsoleMaster::setConnected);
 }
 
 ConsoleMaster::~ConsoleMaster()
 {
   ros_thread_.shutdown();
   ros_thread_.wait();
+
+  // These use the database, so they have to be deleted before it is.
+  while (!windows_.isEmpty()) {
+    delete windows_.takeFirst();
+  }
 }
 
 void ConsoleMaster::createNewWindow()
 {
   auto * win = new ConsoleWindow(&db_);
   windows_.append(win);
+  // Otherwise, a closed window would keep processing every message.
+  win->setAttribute(Qt::WA_DeleteOnClose);
+  QObject::connect(
+    win, &QObject::destroyed,
+    this, [this, win]() {windows_.removeAll(win);});
 
   QSettings settings;
   window_font_ = settings.value(SettingsKeys::FONT, QFont("Ubuntu Mono", 9)).value<QFont>();
@@ -89,9 +103,9 @@ void ConsoleMaster::createNewWindow()
     win, SIGNAL(createNewWindow()),
     this, SLOT(createNewWindow()));
 
-  QObject::connect(
-    &ros_thread_, SIGNAL(connected(bool)),
-    win, SLOT(connected(bool)));
+  if (connected_.has_value()) {
+    win->connected(*connected_);
+  }
 
   QObject::connect(
     this,
@@ -133,6 +147,14 @@ void ConsoleMaster::createNewWindow()
   }
 
   win->show();
+}
+
+void ConsoleMaster::setConnected(bool connected)
+{
+  connected_ = connected;
+  for (ConsoleWindow * win : windows_) {
+    win->connected(connected);
+  }
 }
 
 void ConsoleMaster::fontSelectionChanged(const QFont & font)
