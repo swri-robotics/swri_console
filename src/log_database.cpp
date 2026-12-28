@@ -51,8 +51,14 @@ void LogDatabase::clear()
 
 void LogDatabase::queueMessage(const rcl_interfaces::msg::Log::ConstSharedPtr msg)
 {
-  rclcpp::Time stamp_time = rclcpp::Time(msg->stamp, min_time_.get_clock_type());
-  if (stamp_time < min_time_) {
+  // rclcpp::Time throws an exception for a negative time.
+  rclcpp::Time stamp_time(0, 0, min_time_.get_clock_type());
+  if (msg->stamp.sec >= 0) {
+    stamp_time = rclcpp::Time(msg->stamp, min_time_.get_clock_type());
+  }
+  // A time of 0 is not a real one.  If it was the earliest, the relative timestamps of all
+  // of the other messages would start in 1970.
+  if (stamp_time.nanoseconds() > 0 && stamp_time < min_time_) {
     min_time_ = stamp_time;
     Q_EMIT minTimeUpdated();
   }

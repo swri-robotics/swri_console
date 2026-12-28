@@ -87,6 +87,9 @@ public:
 
   void clear();
   const std::deque<LogEntry> & log() {return log_;}
+  /**
+   * Returns the time of the earliest message, ignoring the ones with a time of 0.
+   */
   const rclcpp::Time & minTime() const {return min_time_;}
 
   const std::map<std::string, size_t> & messageCounts() const {return msg_counts_;}
