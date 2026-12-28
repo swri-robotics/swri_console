@@ -499,7 +499,7 @@
     <string>Read Log Directory</string>
    </property>
    <property name="shortcut">
-    <string>Ctrl+D, Return</string>
+    <string>Ctrl+D</string>
    </property>
   </action>
   <action name="action_ShowLoggerName">

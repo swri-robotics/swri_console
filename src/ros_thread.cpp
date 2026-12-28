@@ -29,19 +29,26 @@
 
 #include "swri_console/ros_thread.h"
 
-#include <chrono>
-#include <functional>
+#include <algorithm>
+#include <cstddef>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <utility>
 
 #include <rclcpp/rclcpp.hpp>
-#include "rclcpp/version.h"  // IWYU pragma: keep
-
-using namespace std::literals::chrono_literals;
 
 namespace swri_console
 {
+namespace
+{
+const char ROSOUT_TOPIC[] = "/rosout";
+
+// Any messages that don't fit in the queue before the next spin are lost.  The
+// default of 1000 for RosoutQoS isn't enough if many nodes start or log a lot at
+// the same time.
+constexpr size_t QUEUE_SIZE = 10000;
+}  // namespace
 
 RosThread::RosThread(int argc, char ** argv)
 : is_connected_(false),
@@ -64,7 +71,7 @@ void RosThread::run()
     } else if (is_connected_ && !is_initialized) {
       stopRos();
     } else if (is_connected_ && is_initialized) {
-      executor_->spin_some();
+      spin();
       Q_EMIT spun();
     }
     msleep(50);
@@ -94,10 +101,22 @@ void RosThread::startRos()
 
   nh_ = rclcpp::Node::make_shared(name.str());
 
-  rosout_sub_ = nh_->create_subscription<rcl_interfaces::msg::Log>(
-    "/rosout",
-    getQos(),
-    std::bind(&RosThread::emptyLogQueue, this, std::placeholders::_1));
+  rosout_sub_ = nh_->create_subscription<Log>(
+    ROSOUT_TOPIC, rclcpp::RosoutQoS(rclcpp::KeepLast(QUEUE_SIZE)),
+    [this](Log::ConstSharedPtr first, const rclcpp::MessageInfo & info) {
+      // Emit all of the messages that are already in the queue as a single batch.
+      // This avoids posting one cross-thread queued signal per log message.
+      std::vector<Log::ConstSharedPtr> msgs;
+      takeMessages(
+        *rosout_sub_, std::move(first), info,
+        [&](Log::ConstSharedPtr msg, const PublisherId & publisher) {
+          msgs.push_back(std::move(msg));
+          if (other_sub_) {
+            rosout_publishers_.insert(publisher);
+          }
+        });
+      Q_EMIT logReceived(std::move(msgs));
+    });
 
   executor_->add_node(nh_);
 
@@ -114,44 +133,92 @@ void RosThread::stopRos()
   Q_EMIT connected(false);
 }
 
-void RosThread::emptyLogQueue(rcl_interfaces::msg::Log::ConstSharedPtr msg)
+void RosThread::spin()
 {
-  // Collect the message that triggered this callback along with any others
-  // already queued up in the subscription, and emit them as a single batch.
-  // This avoids posting one cross-thread queued signal per log message.
-  std::vector<rcl_interfaces::msg::Log::ConstSharedPtr> msgs;
-  msgs.push_back(std::move(msg));
+  // If rosout_sub_ also receives messages from a publisher, the ones from other_sub_ are
+  // duplicates.  It can receive them slightly later, so only decide that after another spin.
+  std::vector<std::pair<PublisherId, Log::ConstSharedPtr>> last_messages;
+  last_messages.swap(other_messages_);
+  executor_->spin_some();
 
-  rclcpp::MessageInfo message_info;
-  while (true) {
-    rcl_interfaces::msg::Log::SharedPtr m_ptr(new rcl_interfaces::msg::Log);
-    if (!rosout_sub_->take(*m_ptr, message_info)) {
-      break;
+  std::vector<Log::ConstSharedPtr> msgs;
+  for (auto & message : last_messages) {
+    if (rosout_publishers_.count(message.first) == 0) {
+      msgs.push_back(std::move(message.second));
     }
-    msgs.push_back(std::move(m_ptr));
+  }
+  if (!msgs.empty()) {
+    Q_EMIT logReceived(std::move(msgs));
   }
 
-  Q_EMIT logReceived(std::move(msgs));
+  // Check for new publishers about twice per second.
+  if (spin_count_++ % 10 == 0) {
+    updateOtherSubscription();
+  }
 }
 
-rclcpp::QoS RosThread::getQos()
+void RosThread::updateOtherSubscription()
 {
-  // Any messages that don't fit in the queue before the next spin are lost.  The
-  // default is 1000 for RosoutQoS and only 10 for BestAvailableQoS, which isn't
-  // enough if many nodes start or log a lot at the same time.
-  const rclcpp::KeepLast queue_size(10000);
+  bool is_needed = false;
+  bool is_reliable = true;
+  for (const auto & publisher : nh_->get_publishers_info_by_topic(ROSOUT_TOPIC)) {
+    const rclcpp::QoS & qos = publisher.qos_profile();
+    const bool is_best_effort = qos.reliability() == rclcpp::ReliabilityPolicy::BestEffort;
+    if (is_best_effort || qos.durability() == rclcpp::DurabilityPolicy::Volatile) {
+      is_needed = true;
+    }
+    if (is_best_effort) {
+      is_reliable = false;
+    }
+  }
 
-  // Humble and on can use the same QoS as the standard rosout config. Later versions
-  // can use the best available QoS for improved compatibility
-  // This doesn't use RCLCPP_VERSION_GTE(), because cppcheck doesn't see its header and
-  // treats that as an error.
-#ifndef RCLCPP_VERSION_MAJOR
-#error "rclcpp/version.h is needed to check the version"
-#endif
-#if RCLCPP_VERSION_MAJOR >= 17
-  return rclcpp::BestAvailableQoS(queue_size);
-#else
-  return rclcpp::RosoutQoS(queue_size);
-#endif
+  if (!is_needed) {
+    other_sub_.reset();
+    return;
+  }
+
+  rclcpp::QoS qos{rclcpp::KeepLast(QUEUE_SIZE)};
+  qos.durability_volatile();
+  if (is_reliable) {
+    qos.reliable();
+  } else {
+    qos.best_effort();
+  }
+  if (other_sub_ && other_sub_->get_actual_qos().reliability() == qos.reliability()) {
+    return;
+  }
+  other_sub_ = nh_->create_subscription<Log>(
+    ROSOUT_TOPIC, qos,
+    [this](Log::ConstSharedPtr first, const rclcpp::MessageInfo & info) {
+      takeMessages(
+        *other_sub_, std::move(first), info,
+        [this](Log::ConstSharedPtr msg, const PublisherId & publisher) {
+          other_messages_.emplace_back(publisher, std::move(msg));
+        });
+    });
+}
+
+void RosThread::takeMessages(
+  rclcpp::Subscription<Log> & subscription, Log::ConstSharedPtr msg,
+  const rclcpp::MessageInfo & info, const MessageFunction & function)
+{
+  const auto publisher = [](const rclcpp::MessageInfo & message_info) {
+      PublisherId id;
+      const auto & data = message_info.get_rmw_message_info().publisher_gid.data;
+      std::copy(std::begin(data), std::end(data), id.begin());
+      return id;
+    };
+  function(std::move(msg), publisher(info));
+
+  // Stop after a full queue.  Otherwise, this would never end if messages arrived faster
+  // than they can be read.
+  for (size_t i = 1; i < QUEUE_SIZE; i++) {
+    auto next = std::make_shared<Log>();
+    rclcpp::MessageInfo next_info;
+    if (!subscription.take(*next, next_info)) {
+      break;
+    }
+    function(std::move(next), publisher(next_info));
+  }
 }
 }  // namespace swri_console

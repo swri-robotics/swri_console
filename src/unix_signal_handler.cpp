@@ -66,9 +66,10 @@ void UnixSignalHandler::setup()
   sn_term_ = new QSocketNotifier(sigtermFd[0], QSocketNotifier::Read, this);
   connect(sn_term_, SIGNAL(activated(int)), this, SLOT(handleSigTerm()));
 
+  // sigemptyset() is a macro on macOS, so it can't have "::" before it.
   struct sigaction int_action;
   int_action.sa_handler = UnixSignalHandler::intSignalHandler;
-  ::sigemptyset(&int_action.sa_mask);
+  sigemptyset(&int_action.sa_mask);
   int_action.sa_flags = SA_RESTART;
   if (::sigaction(SIGINT, &int_action, nullptr)) {
     qFatal("UnixSignalHandler: couldn't install SIGINT handler");
@@ -76,7 +77,7 @@ void UnixSignalHandler::setup()
 
   struct sigaction term_action;
   term_action.sa_handler = UnixSignalHandler::termSignalHandler;
-  ::sigemptyset(&term_action.sa_mask);
+  sigemptyset(&term_action.sa_mask);
   term_action.sa_flags = SA_RESTART;
   if (::sigaction(SIGTERM, &term_action, nullptr)) {
     qFatal("UnixSignalHandler: couldn't install SIGTERM handler");

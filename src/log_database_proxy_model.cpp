@@ -138,7 +138,7 @@ void LogDatabaseProxyModel::setAbsoluteTime(bool absolute)
   settings.setValue(SettingsKeys::ABSOLUTE_TIMESTAMPS, display_absolute_time_);
 
   if (display_time_ && !msg_mapping_.empty()) {
-    Q_EMIT dataChanged(index(0), index(msg_mapping_.size()));
+    Q_EMIT dataChanged(index(0), index(msg_mapping_.size() - 1));
   }
 }
 
@@ -154,7 +154,7 @@ void LogDatabaseProxyModel::setHumanReadableTime(bool human_readable_time)
   settings.setValue(SettingsKeys::HUMAN_READABLE_TIME, human_readable_time_);
 
   if (display_time_ && msg_mapping_.size()) {
-    Q_EMIT dataChanged(index(0), index(msg_mapping_.size()));
+    Q_EMIT dataChanged(index(0), index(msg_mapping_.size() - 1));
   }
 }
 
@@ -169,7 +169,7 @@ void LogDatabaseProxyModel::setColorizeLogs(bool colorize_logs)
   settings.setValue(SettingsKeys::COLORIZE_LOGS, colorize_logs_);
 
   if (!msg_mapping_.empty()) {
-    Q_EMIT dataChanged(index(0), index(msg_mapping_.size()));
+    Q_EMIT dataChanged(index(0), index(msg_mapping_.size() - 1));
   }
 }
 
@@ -185,7 +185,7 @@ void LogDatabaseProxyModel::setDisplayTime(bool display)
   settings.setValue(SettingsKeys::DISPLAY_TIMESTAMPS, display_time_);
 
   if (!msg_mapping_.empty()) {
-    Q_EMIT dataChanged(index(0), index(msg_mapping_.size()));
+    Q_EMIT dataChanged(index(0), index(msg_mapping_.size() - 1));
   }
 }
 
@@ -201,7 +201,7 @@ void LogDatabaseProxyModel::setDisplayLogger(bool logger_name)
   settings.setValue(SettingsKeys::DISPLAY_LOGGER, display_logger_);
 
   if (!msg_mapping_.empty()) {
-    Q_EMIT dataChanged(index(0), index(msg_mapping_.size()));
+    Q_EMIT dataChanged(index(0), index(msg_mapping_.size() - 1));
   }
 }
 
@@ -217,7 +217,7 @@ void LogDatabaseProxyModel::setDisplayFunction(bool function_name)
   settings.setValue(SettingsKeys::DISPLAY_FUNCTION, display_function_);
 
   if (!msg_mapping_.empty()) {
-    Q_EMIT dataChanged(index(0), index(msg_mapping_.size()));
+    Q_EMIT dataChanged(index(0), index(msg_mapping_.size() - 1));
   }
 }
 
@@ -497,7 +497,7 @@ QVariant LogDatabaseProxyModel::data(
       return QVariant();
   }
 
-  if (index.parent().isValid() &&
+  if (index.parent().isValid() ||
     static_cast<size_t>(index.row()) >= msg_mapping_.size())
   {
     return QVariant();
@@ -977,7 +977,7 @@ void LogDatabaseProxyModel::minTimeUpdated()
     !display_absolute_time_ &&
     !msg_mapping_.empty())
   {
-    Q_EMIT dataChanged(index(0), index(msg_mapping_.size()));
+    Q_EMIT dataChanged(index(0), index(msg_mapping_.size() - 1));
   }
 }
 }  // namespace swri_console

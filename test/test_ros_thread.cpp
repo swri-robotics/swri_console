@@ -38,10 +38,12 @@
 #include <chrono>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <ratio>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include <rcl_interfaces/msg/log.hpp>
@@ -72,7 +74,7 @@ bool waitFor(const std::function<bool()> & condition)
 TEST(RosThread, ReceivesEveryMessageOfABurst)
 {
   // This arrives between two spins of the thread, and is more than the default
-  // queues of BestAvailableQoS (10) and RosoutQoS (1000) can hold.
+  // queue of RosoutQoS (1000) can hold.
   const int message_count = 4000;
 
   int argc = 1;
@@ -124,6 +126,99 @@ TEST(RosThread, ReceivesEveryMessageOfABurst)
 
   thread.shutdown();
   EXPECT_TRUE(thread.wait(5000));
+}
+
+/// Publishes messages with the normal QoS and with another one, and returns how often each
+/// one was received.  The first ones have odd numbers, and the other ones have even numbers.
+std::map<int, int> receiveFromTwoPublishers(const rclcpp::QoS & other_qos, int message_count)
+{
+  int argc = 1;
+  char name[] = "test_ros_thread";
+  char * argv[] = {name, nullptr};
+  swri_console::RosThread thread(argc, argv);
+  swri_console::LogDatabase database;
+  QObject::connect(
+    &thread, SIGNAL(logReceived(std::vector<rcl_interfaces::msg::Log::ConstSharedPtr>)),
+    &database, SLOT(queueMessages(const std::vector<rcl_interfaces::msg::Log::ConstSharedPtr>&)));
+  QObject::connect(&thread, SIGNAL(spun()), &database, SLOT(processQueue()));
+
+  auto node = std::make_shared<rclcpp::Node>("test_ros_thread");
+  auto normal = node->create_publisher<Log>("/rosout", rclcpp::RosoutQoS());
+  auto other = node->create_publisher<Log>("/rosout", other_qos);
+  const auto publish = [](const rclcpp::Publisher<Log>::SharedPtr & publisher, int number) {
+      Log message;
+      message.level = Log::INFO;
+      message.name = "numbered";
+      message.line = number;
+      publisher->publish(message);
+    };
+  const auto received = [&]() {
+      std::map<int, int> counts;
+      for (const auto & entry : database.log()) {
+        if (entry.node == "numbered") {
+          counts[static_cast<int>(entry.line)]++;
+        }
+      }
+      return counts;
+    };
+
+  // The normal QoS also makes messages arrive that were sent before the thread connects.
+  publish(normal, 1);
+  thread.start();
+  EXPECT_TRUE(waitFor([&]() {return received().count(1) > 0;}));
+  // This one isn't received until the thread has found its publisher.
+  EXPECT_TRUE(
+    waitFor(
+      [&]() {
+        publish(other, 0);
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        return received().count(0) > 0;
+      }));
+
+  for (int i = 1; i < message_count; i++) {
+    publish(normal, 2 * i + 1);
+    publish(other, 2 * i);
+    std::this_thread::sleep_for(std::chrono::milliseconds(3));
+  }
+  // Wait until the last ones have arrived, and for duplicates that shouldn't.
+  const int last = 2 * message_count - 1;
+  EXPECT_TRUE(waitFor([&]() {return received().count(last) > 0;}));
+  QElapsedTimer timer;
+  timer.start();
+  waitFor([&]() {return timer.elapsed() > 300;});
+  thread.shutdown();
+  std::map<int, int> counts = received();
+  // This was sent any number of times.
+  counts.erase(0);
+  return counts;
+}
+
+TEST(RosThread, ReceivesMessagesFromVolatilePublishers)
+{
+  const int message_count = 100;
+  const std::map<int, int> counts = receiveFromTwoPublishers(
+    rclcpp::QoS(1000).reliable().durability_volatile(), message_count);
+  // Both subscriptions receive the messages of the normal publisher.
+  EXPECT_EQ(2u * message_count - 1, counts.size());
+  for (const auto & count : counts) {
+    EXPECT_EQ(1, count.second) << count.first;
+  }
+}
+
+TEST(RosThread, ReceivesMessagesFromBestEffortPublishers)
+{
+  const int message_count = 100;
+  const std::map<int, int> counts = receiveFromTwoPublishers(
+    rclcpp::QoS(1000).best_effort().durability_volatile(), message_count);
+  int normal_count = 0;
+  int other_count = 0;
+  for (const auto & count : counts) {
+    EXPECT_EQ(1, count.second) << count.first;
+    (count.first % 2 == 1 ? normal_count : other_count)++;
+  }
+  EXPECT_EQ(message_count, normal_count);
+  // Some of these can be lost.
+  EXPECT_GT(other_count, message_count / 2);
 }
 
 TEST(RosThread, CanBeShutDownWhileItConnects)
