@@ -123,7 +123,8 @@ private:
   void updateCurrentIndex(function sF);
   /// Returns the selected rows of the list of messages, from top to bottom.
   QModelIndexList selectedMessages() const;
-  void chooseButtonColor(QPushButton * widget);
+  /// Lets the user pick a color, and saves it.
+  void chooseButtonColor(const QString & key, QPushButton * widget);
   QColor getButtonColor(const QPushButton * button) const;
   void updateButtonColor(QPushButton * widget, const QColor & color);
 

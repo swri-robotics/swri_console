@@ -138,7 +138,7 @@ private:
   bool testIncludeFilter(const LogEntry & item);
   bool matchesExcludePreview(const LogEntry & item) const;
   bool matchesHighlight(const LogEntry & item) const;
-  void repaintBackgrounds();
+  void repaintRows();
   void formatTimestamp(const rclcpp::Time & stamp, char * buf, size_t size) const;
   void parseOutputFormat();
   int entryLineCount(const LogEntry & item) const;

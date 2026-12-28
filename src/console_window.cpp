@@ -743,50 +743,66 @@ void ConsoleWindow::selectMessageFormat()
 
 void ConsoleWindow::setDebugColor()
 {
-  chooseButtonColor(ui.debugColorWidget);
+  chooseButtonColor(SettingsKeys::DEBUG_COLOR, ui.debugColorWidget);
 }
 
 void ConsoleWindow::setInfoColor()
 {
-  chooseButtonColor(ui.infoColorWidget);
+  chooseButtonColor(SettingsKeys::INFO_COLOR, ui.infoColorWidget);
 }
 
 void ConsoleWindow::setWarnColor()
 {
-  chooseButtonColor(ui.warnColorWidget);
+  chooseButtonColor(SettingsKeys::WARN_COLOR, ui.warnColorWidget);
 }
 
 void ConsoleWindow::setErrorColor()
 {
-  chooseButtonColor(ui.errorColorWidget);
+  chooseButtonColor(SettingsKeys::ERROR_COLOR, ui.errorColorWidget);
 }
 
 void ConsoleWindow::setFatalColor()
 {
-  chooseButtonColor(ui.fatalColorWidget);
+  chooseButtonColor(SettingsKeys::FATAL_COLOR, ui.fatalColorWidget);
 }
 
 void ConsoleWindow::setHighlightColor()
 {
-  chooseButtonColor(ui.highlightColorWidget);
+  chooseButtonColor(SettingsKeys::HIGHLIGHT_COLOR, ui.highlightColorWidget);
 }
 
 void ConsoleWindow::setNodeColor(const std::string & node, const QColor & color)
 {
   db_proxy_->setNodeColor(node, color);
+
+  // Other windows can have saved the colors of other nodes, so only change this one.
+  QSettings settings;
+  QVariantMap node_colors = settings.value(SettingsKeys::NODE_COLORS).toMap();
+  node_colors.insert(QString::fromStdString(node), color);
+  settings.setValue(SettingsKeys::NODE_COLORS, node_colors);
 }
 
 void ConsoleWindow::clearNodeColor(const std::string & node)
 {
   db_proxy_->clearNodeColor(node);
+
+  QSettings settings;
+  QVariantMap node_colors = settings.value(SettingsKeys::NODE_COLORS).toMap();
+  if (node_colors.remove(QString::fromStdString(node)) > 0) {
+    settings.setValue(SettingsKeys::NODE_COLORS, node_colors);
+  }
 }
 
-void ConsoleWindow::chooseButtonColor(QPushButton * widget)
+void ConsoleWindow::chooseButtonColor(const QString & key, QPushButton * widget)
 {
   QColor old_color = getButtonColor(widget);
   QColor color = QColorDialog::getColor(old_color, this);
   if (color.isValid()) {
     updateButtonColor(widget, color);
+    // Only colors that the user picked are saved.  The default ones depend on the
+    // current theme of the desktop.
+    QSettings settings;
+    settings.setValue(key, color);
   }
 }
 
