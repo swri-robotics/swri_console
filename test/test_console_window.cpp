@@ -44,6 +44,7 @@
 #include <QInputDialog>
 #include <QIODevice>
 #include <QItemSelectionModel>
+#include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
 #include <QList>
@@ -70,6 +71,7 @@
 #include <functional>
 #include <initializer_list>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -979,6 +981,19 @@ TEST_F(ConsoleWindowTest, ShowsAnErrorIfLogsCannotBeSaved)
   timer.start(20);
   saveLogs(filename);
   EXPECT_TRUE(message.contains(filename)) << message.toStdString();
+}
+
+TEST_F(ConsoleWindowTest, HasAShortcutWithOneKeyForEachAction)
+{
+  std::set<QString> shortcuts;
+  for (const QAction * action : window_->findChildren<QAction *>()) {
+    if (!action->shortcut().isEmpty()) {
+      const QString shortcut = action->shortcut().toString();
+      EXPECT_EQ(1, action->shortcut().count()) << shortcut.toStdString();
+      EXPECT_TRUE(shortcuts.insert(shortcut).second) << shortcut.toStdString();
+    }
+  }
+  EXPECT_EQ(1u, shortcuts.count("Ctrl+D"));
 }
 
 int main(int argc, char ** argv)

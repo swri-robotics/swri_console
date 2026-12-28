@@ -33,8 +33,13 @@
 #include <QObject>
 #include <QThread>
 
+#include <array>
 #include <atomic>
+#include <cstdint>
+#include <functional>
 #include <memory>
+#include <set>
+#include <utility>
 #include <vector>
 
 #include <rcl_interfaces/msg/log.hpp>
@@ -76,14 +81,34 @@ private:
   void startRos();
   void stopRos();
 
-  rclcpp::QoS getQos();
-  void emptyLogQueue(rcl_interfaces::msg::Log::ConstSharedPtr msg);
+  using Log = rcl_interfaces::msg::Log;
+  /// Identifies the publisher of a message.
+  using PublisherId = std::array<uint8_t, RMW_GID_STORAGE_SIZE>;
+  using MessageFunction = std::function<void (Log::ConstSharedPtr, const PublisherId &)>;
+
+  /// Receives messages from ROS, and passes them on.
+  void spin();
+  /// Subscribes to publishers that rosout_sub_ can't receive messages from, if there are any.
+  void updateOtherSubscription();
+  /// Calls a function for a message, and for the ones after it in a subscription's queue.
+  void takeMessages(
+    rclcpp::Subscription<Log> & subscription, Log::ConstSharedPtr msg,
+    const rclcpp::MessageInfo & info, const MessageFunction & function);
 
   bool is_connected_;
   std::atomic<bool> is_running_;
 
   rclcpp::Node::SharedPtr nh_;
-  rclcpp::Subscription<rcl_interfaces::msg::Log>::SharedPtr rosout_sub_;
+  /// Receives messages from publishers with the normal QoS of /rosout.  This includes the
+  /// ones that were sent just before we connected.
+  rclcpp::Subscription<Log>::SharedPtr rosout_sub_;
+  /// Receives messages from all publishers, or null if they all have the normal QoS.
+  rclcpp::Subscription<Log>::SharedPtr other_sub_;
+  /// The publishers that rosout_sub_ received messages from while other_sub_ existed.
+  std::set<PublisherId> rosout_publishers_;
+  /// The messages that other_sub_ received during the last spin.
+  std::vector<std::pair<PublisherId, Log::ConstSharedPtr>> other_messages_;
+  int spin_count_ = 0;
   std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> executor_;
 };
 }  // namespace swri_console

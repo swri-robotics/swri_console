@@ -61,6 +61,7 @@
 
 #include "swri_console/log_database.h"
 #include "swri_console/log_database_proxy_model.h"
+#include "swri_console/node_list_model.h"
 
 namespace
 {
@@ -316,6 +317,31 @@ TEST(LogDatabaseProxyModel, ReportsErrorsWhenItSaves)
 
   EXPECT_EQ("", model.saveToFile(filename).toStdString());
   EXPECT_GT(readFile(filename).size(), 4096u);
+}
+
+TEST(LogDatabaseProxyModel, HasNoDataForInvalidRows)
+{
+  swri_console::LogDatabase database;
+  swri_console::LogDatabaseProxyModel messages(&database);
+  swri_console::NodeListModel nodes(&database);
+  messages.setNodeFilter({"talker"});
+  messages.setSeverityFilter(0xff);
+  addMessage(database, 1);
+  const QModelIndex message = messages.index(0);
+  const QModelIndex node = nodes.index(0);
+  EXPECT_TRUE(messages.data(message, Qt::DisplayRole).isValid());
+  EXPECT_TRUE(nodes.data(node, Qt::DisplayRole).isValid());
+  EXPECT_EQ("talker", nodes.nodeName(node));
+
+  EXPECT_FALSE(messages.data(QModelIndex(), Qt::DisplayRole).isValid());
+  EXPECT_FALSE(nodes.data(QModelIndex(), Qt::DisplayRole).isValid());
+  EXPECT_EQ("", nodes.nodeName(QModelIndex()));
+  // These rows don't exist anymore.
+  database.clear();
+  nodes.clear();
+  EXPECT_FALSE(messages.data(message, Qt::DisplayRole).isValid());
+  EXPECT_FALSE(nodes.data(node, Qt::DisplayRole).isValid());
+  EXPECT_EQ("", nodes.nodeName(node));
 }
 
 int main(int argc, char ** argv)

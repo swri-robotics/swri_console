@@ -58,7 +58,7 @@ public:
   explicit ConsoleWindow(LogDatabase * db);
   ~ConsoleWindow();
 
-  void closeEvent(QCloseEvent * event);  // Overloaded function
+  void closeEvent(QCloseEvent * event) override;
 
 Q_SIGNALS:
   void createNewWindow();
