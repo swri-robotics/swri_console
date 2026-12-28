@@ -83,7 +83,6 @@ void LogDatabase::queueMessage(const rcl_interfaces::msg::Log::ConstSharedPtr ms
   log.function = msg->function;
   log.line = msg->line;
   log.text = QString(msg->msg.c_str()).split('\n');
-  // log.seq = msg->header.seq;
   new_msgs_.push_back(log);
 }
 

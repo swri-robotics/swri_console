@@ -143,6 +143,8 @@ private:
   void parseOutputFormat();
   int entryLineCount(const LogEntry & item) const;
   QString formatCustomLine(const LogEntry & item, int line_index) const;
+  /// Returns everything about a message except its text, with a line for each part.
+  static QString details(const LogEntry & item);
   QString substituteTokens(
     const QString & line_template, const LogEntry & item,
     const QString & message) const;
@@ -181,8 +183,21 @@ private:
   size_t earliest_log_index_;
   std::deque<LineMap> early_mapping_;
 
-  QRegularExpression include_regexp_;
-  QRegularExpression exclude_regexp_;
+  // A regular expression that a user is typing is often invalid until it's
+  // finished, so this keeps the last valid one until then.
+  struct RegexpFilter
+  {
+    QRegularExpression regexp;
+    // If the last pattern that was set is valid.
+    bool is_valid = true;
+
+    void setPattern(const QString & pattern);
+    bool isEmpty() const {return regexp.pattern().isEmpty();}
+    bool matches(const LogEntry & item) const;
+  };
+
+  RegexpFilter include_regexp_;
+  RegexpFilter exclude_regexp_;
   QStringList include_strings_;
   QStringList exclude_strings_;
 
@@ -190,13 +205,13 @@ private:
   // exclude_strings_/exclude_regexp_).  Matching rows are highlighted
   // rather than filtered out until the term is committed.
   QString exclude_preview_term_;
-  QRegularExpression exclude_preview_regexp_;
+  RegexpFilter exclude_preview_regexp_;
 
   // Highlight filter: unlike include/exclude, matching rows are never
   // hidden -- they're just tinted highlight_color_ via Qt::BackgroundRole,
   // same mechanism as exclude_preview_term_ above but persistent rather
   // than typing-only.
-  QRegularExpression highlight_regexp_;
+  RegexpFilter highlight_regexp_;
   QStringList highlight_strings_;
   QColor highlight_color_;
 
