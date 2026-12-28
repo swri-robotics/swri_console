@@ -33,6 +33,7 @@
 #include <QColor>
 #include <QFont>
 #include <QMainWindow>
+#include <QModelIndexList>
 #include <QObject>
 #include <QPoint>
 #include <QPushButton>
@@ -120,6 +121,8 @@ private:
   enum function {NEXT, PREV, SEARCH};
   function searchFunction_;
   void updateCurrentIndex(function sF);
+  /// Returns the selected rows of the list of messages, from top to bottom.
+  QModelIndexList selectedMessages() const;
   void chooseButtonColor(QPushButton * widget);
   QColor getButtonColor(const QPushButton * button) const;
   void updateButtonColor(QPushButton * widget, const QColor & color);

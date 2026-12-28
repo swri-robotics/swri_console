@@ -167,26 +167,17 @@ void ConsoleMaster::fontSelectionChanged(const QFont & font)
 
 void ConsoleMaster::selectFont()
 {
-  QFont starting_font = window_font_;
-
   QFontDialog dlg(window_font_);
 
+  // Show each font that the user tries, but don't save it until it's accepted.
   QObject::connect(
-    &dlg, SIGNAL(currentFontChanged(const QFont&)),
-    this, SLOT(fontSelectionChanged(const QFont&)));
+    &dlg, &QFontDialog::currentFontChanged,
+    this, &ConsoleMaster::fontChanged);
 
-  int ret = dlg.exec();
-
-  if (ret == QDialog::Accepted) {
-    if (window_font_ != dlg.selectedFont()) {
-      window_font_ = dlg.selectedFont();
-      Q_EMIT fontChanged(window_font_);
-    }
+  if (dlg.exec() == QDialog::Accepted) {
+    fontSelectionChanged(dlg.selectedFont());
   } else {
-    if (window_font_ != starting_font) {
-      window_font_ = starting_font;
-      Q_EMIT fontChanged(window_font_);
-    }
+    Q_EMIT fontChanged(window_font_);
   }
 }
 }  // namespace swri_console

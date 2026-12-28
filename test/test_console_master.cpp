@@ -30,6 +30,9 @@
 #include <gtest/gtest.h>
 #include <QApplication>
 #include <QElapsedTimer>
+#include <QFont>
+#include <QFontDialog>
+#include <QListView>
 #include <QObject>
 #include <QPointer>
 #include <QSettings>
@@ -37,6 +40,8 @@
 #include <QString>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
+#include <QVariant>
 #include <QWidget>
 
 #include <algorithm>
@@ -49,6 +54,7 @@
 
 #include "swri_console/console_master.h"
 #include "swri_console/console_window.h"
+#include "swri_console/settings_keys.h"
 
 namespace
 {
@@ -113,6 +119,49 @@ protected:
     return window->statusBar()->currentMessage().toStdString();
   }
 
+  /// Returns the size of the font that a window uses for the messages.
+  static int fontSize(const ConsoleWindow * window)
+  {
+    const auto * messages = window->findChild<QListView *>(QString("messageList"));
+    return messages == nullptr ? 0 : messages->font().pointSize();
+  }
+
+  /// Returns the size of the font that is saved, or 0 if there isn't one.
+  static int savedFontSize()
+  {
+    const QVariant font = QSettings().value(swri_console::SettingsKeys::FONT);
+    return font.isValid() ? font.value<QFont>().pointSize() : 0;
+  }
+
+  /// Tries fonts of two sizes in the font dialog, and accepts or cancels it.
+  void selectFont(const ConsoleWindow * window, bool accept)
+  {
+    const int saved_size = savedFontSize();
+    bool is_done = false;
+    QTimer::singleShot(
+      50, [&]() {
+        auto * dialog = qobject_cast<QFontDialog *>(QApplication::activeModalWidget());
+        ASSERT_NE(nullptr, dialog);
+        const std::vector<int> sizes = {30, 20};
+        for (const int size : sizes) {
+          QFont font = dialog->currentFont();
+          font.setPointSize(size);
+          dialog->setCurrentFont(font);
+          // The window shows a preview, which isn't saved.
+          EXPECT_EQ(size, fontSize(window));
+          EXPECT_EQ(saved_size, savedFontSize());
+        }
+        is_done = true;
+        if (accept) {
+          dialog->accept();
+        } else {
+          dialog->reject();
+        }
+      });
+    master_->selectFont();
+    EXPECT_TRUE(is_done);
+  }
+
   QTemporaryDir directory_;
   std::unique_ptr<swri_console::ConsoleMaster> master_;
 };
@@ -159,6 +208,33 @@ TEST_F(ConsoleMasterTest, DeletesClosedWindows)
   master_.reset();
   EXPECT_TRUE(third.isNull());
   EXPECT_TRUE(fourth.isNull());
+}
+
+TEST_F(ConsoleMasterTest, OnlySavesTheFontWhenItIsAccepted)
+{
+  const ConsoleWindow * first = openWindow();
+  ASSERT_NE(nullptr, first);
+  const int original_size = fontSize(first);
+
+  selectFont(first, false);
+  EXPECT_EQ(original_size, fontSize(first));
+  EXPECT_EQ(0, savedFontSize());
+  const ConsoleWindow * second = openWindow();
+  ASSERT_NE(nullptr, second);
+  EXPECT_EQ(original_size, fontSize(second));
+
+  selectFont(first, true);
+  EXPECT_EQ(20, fontSize(first));
+  EXPECT_EQ(20, fontSize(second));
+  EXPECT_EQ(20, savedFontSize());
+  const ConsoleWindow * third = openWindow();
+  ASSERT_NE(nullptr, third);
+  EXPECT_EQ(20, fontSize(third));
+
+  // Canceling it goes back to the font that was accepted before.
+  selectFont(first, false);
+  EXPECT_EQ(20, fontSize(first));
+  EXPECT_EQ(20, savedFontSize());
 }
 
 int main(int argc, char ** argv)

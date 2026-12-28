@@ -65,8 +65,11 @@
 #include <QVariant>
 #include <QVariantMap>
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <set>
 
 #include "swri_console/log_database.h"
@@ -316,13 +319,11 @@ void ConsoleWindow::clearAll()
 {
   db_->clear();
   node_list_model_->clear();
-  db_proxy_->clearSearchFailure();  // resets failed search variables, VCM 27 April 2017
 }
 
 void ConsoleWindow::clearMessages()
 {
   db_->clear();
-  db_proxy_->clearSearchFailure();  // resets failed search variables, VCM 27 April 2017
 }
 
 void ConsoleWindow::saveLogs()
@@ -355,7 +356,6 @@ void ConsoleWindow::closeEvent(QCloseEvent * event)
 
 void ConsoleWindow::nodeSelectionChanged()
 {
-  db_proxy_->clearSearchFailure();  // clear search failure criteria, VCM 26 April 2017
   QModelIndexList selection = ui.nodeList->selectionModel()->selectedIndexes();
   std::set<std::string> nodes;
   QStringList node_names;
@@ -399,7 +399,6 @@ void ConsoleWindow::setSeverityFilter()
   settings.setValue(SettingsKeys::SHOW_FATAL, ui.checkFatal->isChecked());
 
   db_proxy_->setSeverityFilter(mask);
-  db_proxy_->clearSearchFailure();  // resets search failure variables, VCM 27 April 2017
 }
 
 void ConsoleWindow::messagesAdded()
@@ -470,11 +469,18 @@ void ConsoleWindow::selectAllLogs()
   }
 }
 
+QModelIndexList ConsoleWindow::selectedMessages() const
+{
+  // These are in the order that the user selected them in.
+  QModelIndexList selected = ui.messageList->selectionModel()->selectedIndexes();
+  std::sort(selected.begin(), selected.end());
+  return selected;
+}
+
 void ConsoleWindow::copyLogs()
 {
   QStringList buffer;
-  foreach(const QModelIndex & index, ui.messageList->selectionModel()->selectedIndexes())
-  {
+  for (const QModelIndex & index : selectedMessages()) {
     buffer << db_proxy_->data(index, Qt::DisplayRole).toString();
   }
   QApplication::clipboard()->setText(buffer.join(tr("\n")));
@@ -483,9 +489,14 @@ void ConsoleWindow::copyLogs()
 void ConsoleWindow::copyExtendedLogs()
 {
   QStringList buffer;
-  foreach(const QModelIndex & index, ui.messageList->selectionModel()->selectedIndexes())
-  {
-    buffer << db_proxy_->data(index, LogDatabaseProxyModel::ExtendedLogRole).toString();
+  std::optional<size_t> last_message;
+  for (const QModelIndex & index : selectedMessages()) {
+    // Each row has the whole message, so only copy it once.
+    const size_t message = db_proxy_->logIndex(index);
+    if (message != last_message) {
+      buffer << db_proxy_->data(index, LogDatabaseProxyModel::ExtendedLogRole).toString();
+      last_message = message;
+    }
   }
   QApplication::clipboard()->setText(buffer.join(tr("\n\n")));
 }
@@ -510,7 +521,6 @@ void ConsoleWindow::includeFilterUpdated(const QString & text)
 
   db_proxy_->setIncludeFilters(filtered);
   db_proxy_->setIncludeRegexpPattern(text);
-  db_proxy_->clearSearchFailure();  // resets failed search variables, VCM 27 April 2017
   updateIncludeLabel();
 }
 
@@ -613,7 +623,6 @@ void ConsoleWindow::updateExcludeFilter()
     db_proxy_->setExcludePreviewFilter(pending);
   }
 
-  db_proxy_->clearSearchFailure();  // resets failed search variables, VCM 27 April 2017
   updateExcludeLabel();
 }
 
@@ -643,7 +652,7 @@ void ConsoleWindow::updateCurrentIndex(function sF)
   int rowSearchStart = ui.messageList->currentIndex().row();  // retrieve current index
   int increment = 1;  // used for search/next/prev; prev(ious) increment will change to -1
   QString searchText = ui.searchText->text();  // actual text to search for
-  searchText = searchText.toUpper().trimmed();  // remove lowercase and lead/trailing spaces.
+  searchText = searchText.trimmed();  // remove lead/trailing spaces.
   // next button pushed
   if (sF == NEXT) {
     rowSearchStart++;  // start search row after current.

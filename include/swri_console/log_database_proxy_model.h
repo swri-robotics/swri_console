@@ -33,6 +33,7 @@
 #include <QAbstractListModel>
 #include <QColor>
 #include <QList>
+#include <QModelIndex>
 #include <QObject>
 #include <QRegularExpression>
 #include <QString>
@@ -90,8 +91,21 @@ public:
   const std::map<std::string, QColor> & nodeColors() const {return node_colors_;}
   bool isIncludeValid() const;
   bool isExcludeValid() const;
-  int getItemIndex(const QString & searchText, int index, int increment);
-  void clearSearchFailure();
+  /**
+   * Finds the next row with a line of a message that contains some text, ignoring its case.
+   * This continues at the other end of the list if there isn't one.
+   *
+   * @param search_text  The text to search for.
+   * @param index        The first row to check.
+   * @param increment    1 to search down, or -1 to search up.
+   * @return The row, or -1 if none of them contain the text.
+   */
+  int getItemIndex(const QString & search_text, int index, int increment) const;
+  /**
+   * Returns the index in the database of the message that a row belongs to.  A message with
+   * several lines has a row for each one.
+   */
+  size_t logIndex(const QModelIndex & index) const;
 
   int rowCount(const QModelIndex & parent) const override;
   QVariant data(const QModelIndex & index, int role) const override;
@@ -158,6 +172,9 @@ private:
     : log_index(log), line_index(line) {}
   };
 
+  /// Returns the line of a message that a row shows, or an empty string if it's another line.
+  QString messageLine(const LineMap & line_map) const;
+
   size_t latest_log_index_;
   std::deque<LineMap> msg_mapping_;
 
@@ -207,11 +224,6 @@ private:
   std::map<std::string, QColor> node_colors_;
 
   LogDatabase * db_;
-
-  // stores last failed search text, used to minimize looping through full data set,
-  // VCM 26 April 2017
-  QString failedSearchText_;
-  int failedSearchIndex_;  // stores last index of failed search text, VCM 26 April 2017
 };
 }  // namespace swri_console
 

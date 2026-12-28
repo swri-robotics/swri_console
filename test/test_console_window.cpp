@@ -32,13 +32,18 @@
 #include <QAction>
 #include <QApplication>
 #include <QByteArray>
+#include <QChar>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QDateTime>
 #include <QInputDialog>
+#include <QItemSelectionModel>
 #include <QLineEdit>
 #include <QListView>
 #include <QModelIndex>
+#include <QModelIndexList>
 #include <QObject>
+#include <QPushButton>
 #include <QScrollBar>
 #include <QSettings>
 #include <QString>
@@ -213,6 +218,37 @@ protected:
   {
     const QScrollBar * scroll_bar = messages_->verticalScrollBar();
     return scroll_bar->value() == scroll_bar->maximum();
+  }
+
+  /// Clicks a button of the search, and returns the text of the row that it finds.
+  std::string clickSearchButton(const char * name)
+  {
+    find<QPushButton>(name)->click();
+    return foundRow();
+  }
+
+  std::string foundRow()
+  {
+    // Nothing is selected if the search doesn't find anything.
+    const QModelIndexList selected = messages_->selectionModel()->selectedIndexes();
+    return selected.isEmpty() ? "" : selected.first().data().toString().toStdString();
+  }
+
+  /// Selects rows of the list of messages in the given order.
+  void selectRows(const std::vector<int> & rows)
+  {
+    messages_->clearSelection();
+    for (const int row : rows) {
+      messages_->selectionModel()->select(
+        messages_->model()->index(row, 0), QItemSelectionModel::Select);
+    }
+  }
+
+  /// Shows only the text of the messages.
+  void hideHeaders()
+  {
+    const QString format = "{message}";
+    enterFormat(&format);
   }
 
   /// Answers the dialog for the format of the messages.
@@ -514,6 +550,133 @@ TEST_F(ConsoleWindowTest, ListsTheNodesOfEarlierMessages)
   EXPECT_EQ("talker (1)", nodes_->model()->index(1, 0).data().toString().toStdString());
   selectNode(1);
   EXPECT_EQ(Messages{"text"}, shownMessages());
+}
+
+TEST_F(ConsoleWindowTest, SearchesInBothDirections)
+{
+  hideHeaders();
+  for (const std::string text : {"Spam 1", "eggs", "spam 2", "ham", "SPAM 3"}) {
+    addMessage("talker", text);
+  }
+  nodes_->selectAll();
+  shownRows();
+  find<QLineEdit>("searchText")->setText(" spam ");
+  EXPECT_EQ("Spam 1", foundRow());
+  EXPECT_EQ("spam 2", clickSearchButton("pushNext"));
+  EXPECT_EQ("SPAM 3", clickSearchButton("pushNext"));
+  EXPECT_EQ("Spam 1", clickSearchButton("pushNext"));
+  EXPECT_EQ("SPAM 3", clickSearchButton("pushPrev"));
+  EXPECT_EQ("spam 2", clickSearchButton("pushPrev"));
+  find<QLineEdit>("searchText")->setText("nothing");
+  EXPECT_EQ("", foundRow());
+  find<QLineEdit>("searchText")->clear();
+  EXPECT_EQ("", foundRow());
+}
+
+TEST_F(ConsoleWindowTest, FindsNewMessagesAfterASearchFails)
+{
+  hideHeaders();
+  for (const char * button : {"pushPrev", "pushNext"}) {
+    SCOPED_TRACE(button);
+    window_->clearMessages();
+    addMenu();
+    shownRows();
+    find<QLineEdit>("searchText")->setText("toast");
+    EXPECT_EQ("", foundRow());
+    addMessage("talker", "toast");
+    addMessage("talker", "beans");
+    EXPECT_EQ("toast", clickSearchButton(button));
+    find<QLineEdit>("searchText")->clear();
+  }
+}
+
+TEST_F(ConsoleWindowTest, FindsMessagesThatWereNotLoadedDuringTheLastSearch)
+{
+  hideHeaders();
+  const int message_count = 2000;
+  for (int i = 0; i < message_count; i++) {
+    addMessage("talker", i == 100 ? "needle" : "hay");
+  }
+  // Older messages are added to the start of the list when Qt is idle.
+  nodes_->selectAll();
+  const auto * model = messages_->model();
+  while (model->rowCount(QModelIndex()) == 0) {
+    QApplication::processEvents();
+  }
+  ASSERT_LT(model->rowCount(QModelIndex()), message_count / 2);
+  find<QLineEdit>("searchText")->setText("needle");
+  EXPECT_EQ("", foundRow());
+
+  for (int i = 0; i < message_count && model->rowCount(QModelIndex()) < message_count; i++) {
+    QApplication::processEvents();
+  }
+  ASSERT_EQ(message_count, model->rowCount(QModelIndex()));
+  EXPECT_EQ("needle", clickSearchButton("pushNext"));
+}
+
+TEST_F(ConsoleWindowTest, OnlyFindsTheLinesThatMatch)
+{
+  addMessage("talker", "first\nneedle 1\nthird\nneedle 2");
+  addMessage("talker", "needle 3");
+  nodes_->selectAll();
+  // The second format has lines before and after the message, which aren't searched.
+  for (const QString format : {"{message}", "needle\\n{message}\\nneedle"}) {
+    SCOPED_TRACE(format.toStdString());
+    find<QLineEdit>("searchText")->clear();
+    enterFormat(&format);
+    shownRows();
+    find<QLineEdit>("searchText")->setText("needle");
+    EXPECT_EQ("needle 1", foundRow());
+    EXPECT_EQ("needle 2", clickSearchButton("pushNext"));
+    EXPECT_EQ("needle 3", clickSearchButton("pushNext"));
+    EXPECT_EQ("needle 1", clickSearchButton("pushNext"));
+    EXPECT_EQ("needle 3", clickSearchButton("pushPrev"));
+  }
+}
+
+TEST_F(ConsoleWindowTest, CopiesMessagesInTheOrderOfTheList)
+{
+  hideHeaders();
+  addMenu();
+  shownRows();
+  selectRows({2, 0, 1});
+  window_->copyLogs();
+  EXPECT_EQ("spam\neggs\nham", QApplication::clipboard()->text().toStdString());
+  selectRows({2, 0});
+  window_->copyLogs();
+  EXPECT_EQ("spam\nham", QApplication::clipboard()->text().toStdString());
+
+  selectRows({2, 0});
+  window_->copyExtendedLogs();
+  const QString copied = QApplication::clipboard()->text();
+  EXPECT_EQ(2, copied.count("Message: "));
+  EXPECT_LT(copied.indexOf("spam"), copied.indexOf("ham", copied.indexOf("spam") + 4));
+}
+
+TEST_F(ConsoleWindowTest, CopiesTheDetailsOfEachMessageOnce)
+{
+  addMessage("talker", "one\ntwo\nthree");
+  // This has the same text, but is another message.
+  addMessage("talker", "one\ntwo\nthree");
+  addMessage("talker", "four");
+  nodes_->selectAll();
+  ASSERT_EQ(7u, shownRows().size());
+  messages_->selectAll();
+  window_->copyExtendedLogs();
+  QString copied = QApplication::clipboard()->text();
+  EXPECT_EQ(3, copied.count("Message: "));
+  EXPECT_EQ(2, copied.count("Message: one\ntwo\nthree"));
+  EXPECT_EQ(1, copied.count("Message: four"));
+
+  // Every line that is selected is still copied without the details.
+  window_->copyLogs();
+  EXPECT_EQ(6, QApplication::clipboard()->text().count('\n'));
+
+  // The first and last line of the first message.
+  selectRows({2, 0});
+  window_->copyExtendedLogs();
+  copied = QApplication::clipboard()->text();
+  EXPECT_EQ(1, copied.count("Message: "));
 }
 
 int main(int argc, char ** argv)
