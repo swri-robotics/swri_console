@@ -2,6 +2,27 @@
 Changelog for package swri_console
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Rename the headers from .h to .hpp (`#139 <https://github.com/swri-robotics/swri_console/issues/139>`_)
+* Add light and dark themes with readable colors (`#138 <https://github.com/swri-robotics/swri_console/issues/138>`_)
+* Receive all /rosout messages, fix the macOS build, and clean up (`#135 <https://github.com/swri-robotics/swri_console/issues/135>`_)
+* Fix saving logs, and pressing Ctrl+C just after starting (`#134 <https://github.com/swri-robotics/swri_console/issues/134>`_)
+* Fix saving and changing colors, and the order of the node list (`#133 <https://github.com/swri-robotics/swri_console/issues/133>`_)
+* Fix milliseconds, tooltips, and unfinished regular expressions (`#132 <https://github.com/swri-robotics/swri_console/issues/132>`_)
+* Fix searching, canceling the font dialog, and copying messages (`#131 <https://github.com/swri-robotics/swri_console/issues/131>`_)
+* Fix following messages, new and closed windows, and clearing (`#130 <https://github.com/swri-robotics/swri_console/issues/130>`_)
+* Fix saving and applying filters and display options (`#129 <https://github.com/swri-robotics/swri_console/issues/129>`_)
+* Fix crash when selecting a node without a name (`#128 <https://github.com/swri-robotics/swri_console/issues/128>`_)
+* Fix crash for messages with a negative time (`#127 <https://github.com/swri-robotics/swri_console/issues/127>`_)
+* Handle damaged and compressed bags (`#126 <https://github.com/swri-robotics/swri_console/issues/126>`_)
+* Read the log files that ROS 2 writes (`#124 <https://github.com/swri-robotics/swri_console/issues/124>`_)
+* Add linting, sanitizers and pre-commit hooks (`#123 <https://github.com/swri-robotics/swri_console/issues/123>`_)
+* Keep more messages from /rosout between spins (`#121 <https://github.com/swri-robotics/swri_console/issues/121>`_)
+* Remove Kilted from CI and the README (`#92 <https://github.com/swri-robotics/swri_console/issues/92>`_)
+* Update CI badges for GitHub Actions branches
+* Contributors: David Anthony
+
 2.4.0 (2026-09-12)
 ------------------
 * Update branch links in README.md to ros2-devel
