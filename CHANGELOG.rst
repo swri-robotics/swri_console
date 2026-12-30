@@ -2,8 +2,8 @@
 Changelog for package swri_console
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+2.4.1 (2026-12-30)
+------------------
 * Rename the headers from .h to .hpp (`#139 <https://github.com/swri-robotics/swri_console/issues/139>`_)
 * Add light and dark themes with readable colors (`#138 <https://github.com/swri-robotics/swri_console/issues/138>`_)
 * Receive all /rosout messages, fix the macOS build, and clean up (`#135 <https://github.com/swri-robotics/swri_console/issues/135>`_)
